@@ -4,6 +4,24 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.3 — 01/12/2026
+- **Números de la comunidad en la mesa de pruebas**, leídos del Destiny Data Compendium (hoja "Weapon Perks").
+  - Cada perk muestra su porcentaje de daño al pasar el mouse. Si el valor depende del caso (precisión o cuerpo, primarias o pesadas, cargas), muestra el rango, por ejemplo "+10 a +20%".
+  - Bloque **📊 Números de la comunidad** en el diagnóstico: los perks de cada arma con su número y, si tiene más de un perk de daño, el total con todos activos. Los perks de daño se **multiplican** entre sí ((1 + a) × (1 + b) − 1): Frenzy +15% y Kill Clip +30% dan +49,5%, no +45%. Para el total se usa el valor más bajo de cada rango, así que dice "al menos".
+  - Los avisos de objetivo dicen cuánto suma cada perk ("Frenzy … (Compendium: +15% de daño)"), y el puntaje pondera por ese número. Así las sugerencias prefieren el perk que más daño da para el objetivo.
+- **Cómo se lee.** En vivo desde tu navegador, con el sistema de consultas de Google Sheets: no se copia nada al repo. Si el navegador no deja leer la respuesta directa, usa el modo para páginas de Google (JSONP).
+  - Queda una copia en el navegador por 24 h, y se actualiza al tocar Sincronizar.
+  - El lector no depende del orden de las columnas: en cada fila busca el nombre en inglés de un perk que la herramienta conoce o que está en la base de datos del juego, y toma los porcentajes de daño de esa fila. Si la fila separa PvE y PvP, usa PvE, e ignora porcentajes de otras cosas (recarga, manejo, resistencia…).
+  - Atribución y enlace a la planilla en el bloque. La planilla no declara licencia; su autor pide donaciones, así que solo se lee y se enlaza.
+- **Aviso de fuentes:** si la hoja desaparece o cambia de nombre, la página da error o no responde, o ya no se reconoce ningún perk, aparece el aviso. El diagnóstico sigue funcionando sin números.
+- Corrección: la mesa de pruebas ahora limpia sus escuchas y búsquedas al redibujarse o al salir del módulo.
+- Cómo se probó:
+  - El lector de porcentajes, con diez maneras distintas de escribirlos (incluidas resistencia y recarga, que no tienen que contar).
+  - Contra una planilla de prueba con dos diseños (nombre en la 1ª o la 2ª columna), con y sin permiso CORS (el modo JSONP funciona cuando el pedido directo falla), y con hoja inexistente, 404, caída y filas irreconocibles. Cada falla muestra su mensaje y el aviso de fuentes sin romper el diagnóstico.
+  - La caché evita consultar al recargar y Sincronizar vuelve a consultar.
+  - Las sugerencias eligen el perk que más suma según los números.
+  - En celular no hay desborde. Las pruebas anteriores siguen pasando.
+
 ## 0.3.2 — 01/12/2026
 - **Mejoras posibles en la mesa de pruebas.** Debajo del diagnóstico, la herramienta prueba alternativas por su cuenta y propone las que lo mejoran, ordenadas por cuánto suben el puntaje.
   - **Con lo que ya está en la build:** todas las combinaciones de perks que cada arma puede tener; cambiar un aspecto o un fragmento por otro desbloqueado, sin repetir fragmentos; tus otros exóticos de la clase.

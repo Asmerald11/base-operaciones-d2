@@ -21,6 +21,7 @@ App.register({
     const saveSt = () => store.set('state', { tab: st.tab, fA: st.fA, fR: st.fR, sortA: st.sortA, sortR: st.sortR });
     let defs = null, inv = null, shown = PAGE, open = null, progress = null, error = B.takeError();
     let index = null;   // ítems ya preparados para mostrar y buscar
+    let mesaOff = null;  // limpieza de la mesa de pruebas (escuchas y búsquedas en curso)
 
     const head = el('div', { class: 'card tc-head' });
     const body = el('div', { class: 'tc-body' });
@@ -199,10 +200,11 @@ App.register({
       const tabs = el('div', { class: 'tabs tc-tabs' },
         [['armas', 'Armas (' + index.armas.length + ')'], ['armaduras', 'Armaduras (' + index.armaduras.length + ')'], ['mesa', 'Mesa de pruebas']].map(([k, label]) =>
           el('button', { class: 'tab' + (st.tab === k ? ' active' : ''), onclick: () => { st.tab = k; saveSt(); shown = PAGE; open = null; drawBody(); } }, label)));
+      if (mesaOff) { mesaOff(); mesaOff = null; }
       if (st.tab === 'mesa') {
         const mesaBox = el('div', { class: 'ms-wrap' });
         app.fill(body, tabs, mesaBox);
-        App.d2mesa.render(mesaBox, { defs, inv, store, app });
+        mesaOff = App.d2mesa.render(mesaBox, { defs, inv, store, app });
         return;
       }
       const armas = st.tab === 'armas';
@@ -331,6 +333,6 @@ App.register({
     if (pend) pend.then(() => { error = error || B.takeError(); drawHead(); if (!error) app.toast('Inventario sincronizado.', 'ok'); });
     const tick = setInterval(drawHead, 30000);
 
-    return () => { offs.forEach((f) => f()); clearInterval(tick); };
+    return () => { offs.forEach((f) => f()); clearInterval(tick); if (mesaOff) mesaOff(); };
   }
 });

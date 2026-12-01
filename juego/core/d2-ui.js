@@ -20,7 +20,9 @@
   /** Texto del tooltip de un perk/mod: nombre, descripción y efecto en stats */
   function plugTitle(defs, p) {
     const name = (h) => (defs.stat[h] || {}).n || '';
-    return [p.n, p.d, (p.inv || []).filter((s) => name(s[0])).map((s) => fmtStat(s[1]) + ' ' + name(s[0]) + (s[2] ? ' (con condición)' : '')).join(' · ')].filter(Boolean).join('\n');
+    const c = App.d2comp && App.d2comp.get(p.en);
+    const comp = c && c.dmg ? 'Compendium: ' + pctText(c.dmg) + ' de daño' : '';
+    return [p.n, p.d, (p.inv || []).filter((s) => name(s[0])).map((s) => fmtStat(s[1]) + ' ' + name(s[0]) + (s[2] ? ' (con condición)' : '')).join(' · '), comp].filter(Boolean).join('\n');
   }
 
   /** Pastilla de un perk. o: { active, onclick, disabled } */
@@ -34,5 +36,9 @@
     return el('span', attrs, icon(p.i, 'tc-chip-i', ''), el('span', null, p.n));
   }
 
-  App.d2ui = { icon, chip, plugTitle, fmtStat };
+  /** "+15%" o "+10 a +20%" */
+  const num = (v) => Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  const pctText = (d) => (d.min === d.max ? '+' + num(d.min) + '%' : '+' + num(d.min) + ' a +' + num(d.max) + '%');
+
+  App.d2ui = { icon, chip, plugTitle, fmtStat, pctText, num };
 })();

@@ -252,7 +252,8 @@
       const res = App.d2eval.run({
         defs,
         build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
-        obj: { k: st.obj.k, info: cur ? cur.info : null }
+        obj: { k: st.obj.k, info: cur ? cur.info : null },
+        nums: (App.d2comp.cached() || {}).perks || null
       });
       const plugs = chosenPlugs();
       const named = plugs.filter((p) => p.en).length;
@@ -273,11 +274,35 @@
             el('div', { class: 'muted ms-f-src' }, 'Regla: ' + res.SRC_ES[f.src]))))) : el('p', { class: 'muted small' }, 'Nada para marcar con lo que conozco de estas piezas.'),
         res.unknown.length ? el('p', { class: 'small ms-unknown' }, '❔ Sin evaluar (todavía no los conozco): ', res.unknown.join(', ') + '.') : null,
         el('p', { class: 'muted small ms-recog' }, 'Piezas reconocibles: ' + named + ' de ' + plugs.length + (plugs.length && named < plugs.length ? ' (faltan nombres en inglés: volvé a sincronizar)' : '') + '.'),
+        numbers(res),
         suggestions(cur));
+    }
+
+    /* ---- números de la comunidad (Destiny Data Compendium) ---- */
+    function numbers(res) {
+      const comp = App.d2comp.cached();
+      const body = [];
+      if (!comp) body.push(el('p', { class: 'muted small' }, compErr ? 'No se pudo leer el Compendium: ' + compErr.replace(/\.?$/, '.') + ' Los avisos de arriba siguen valiendo sin números.' : 'Leyendo los números del Compendium…'));
+      else if (!res.dmg.length) body.push(el('p', { class: 'muted small' }, 'El Compendium no tiene números de daño para los perks de esta build.'));
+      else {
+        body.push(el('ul', { class: 'ms-nums' }, res.dmg.map((w) => el('li', null,
+          el('strong', null, w.weapon), ' (' + w.slot + '): ',
+          w.perks.map((p) => p.n + ' ' + UI.pctText(p.d)).join(', '),
+          w.combined !== null ? el('span', { class: 'ms-num-total' }, ' → con todos sus perks de daño activos, al menos +' + UI.num(w.combined) + '% (se multiplican entre sí)') : null))));
+      }
+      if (comp) {
+        body.push(el('p', { class: 'muted ms-num-src' },
+          'Números leídos en vivo del Destiny Data Compendium (planilla de la comunidad), hoja "' + App.d2comp.SHEET + '"' +
+          (comp.at ? ', ' + App.data.ago(new Date(comp.at).toISOString()) : '') + (comp.stale ? ' (no se pudo actualizar: es la última copia)' : '') + '. ' +
+          comp.count + ' perks con números. Pasá el mouse sobre un perk para ver su número. ',
+          el('a', { href: App.d2comp.LINK, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir la planilla ↗')));
+      }
+      return el('div', { class: 'ms-num-box' }, el('h4', null, '📊 Números de la comunidad'), body);
     }
 
     /* ---- mejoras posibles: primero con lo que ya está en la build, después buscando en todo el inventario ---- */
     let sugToken = 0;
+    let compErr = null;        // por qué no se pudo leer el Compendium, si falló
     function suggestions(cur) {
       const my = ++sugToken;
       const list = el('ul', { class: 'ms-sugs' });
@@ -288,6 +313,7 @@
         defs,
         build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
         obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
+        nums: (App.d2comp.cached() || {}).perks || null,
         exoCands: inv.items.filter((it) => D(it.h) && D(it.h).t === 2 && D(it.h).tier === 6 && D(it.h).cls === cls())
       };
       let found = [];
@@ -369,7 +395,10 @@
 
     function draw() { drawBuild(); drawSide(); }
     draw();
-    return () => {};
+    // números de la comunidad: se cargan en segundo plano y, cuando llegan, se recalcula todo
+    const offComp = App.on('d2:comp', () => { compErr = null; draw(); });
+    if (!App.d2comp.cached()) App.d2comp.load(defs).catch((e) => { compErr = e.message || String(e); drawSide(); });
+    return () => { offComp(); sugToken++; };
   }
 
   App.d2mesa = { render, readMods, groups };

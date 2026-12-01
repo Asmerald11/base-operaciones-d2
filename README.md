@@ -14,6 +14,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
   - **Mesa de pruebas**: armás una build completa (subclase con aspectos y fragmentos, exótico, tres armas con sus perks) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Builds guardadas.
   - **Diagnóstico en vivo**: sinergias, piezas que se pisan, redundancias, perks que no encajan con el arma o el objetivo, oleadas y cambios de stats. Cada aviso dice por qué y de dónde sale la regla. Base de conocimiento en `juego/core/conocimiento.js`, reglas en `juego/core/evaluador.js`.
   - **Mejoras posibles**: prueba combinaciones de perks, aspectos y fragmentos, otros exóticos y armas de todo tu inventario, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar.
+  - **Números de la comunidad**: porcentajes de daño de cada perk leídos en vivo del Destiny Data Compendium (hoja "Weapon Perks"), total multiplicado por arma y puntaje ponderado por daño. Lector en `juego/core/compendio.js`.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
 - Enlaces: DIM y light.gg.
@@ -51,7 +52,11 @@ Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga f
 - Un cliente Public no recibe token de refresco: la sesión dura una hora. Los datos sincronizados quedan guardados.
 - La base de datos del juego (manifest) se baja de Bungie y se guarda en el navegador; no se copia al repo.
 
+## Destiny Data Compendium
+
+- Planilla comunitaria de números del juego. Se lee en vivo desde el navegador (consultas de Google Sheets, con JSONP si no hay CORS) y queda una copia local de 24 h. No se copia al repo: la planilla no declara licencia y su autor pide donaciones; la herramienta solo la lee y la enlaza.
+
 ## Próximos pasos
 
-- 0.3.3: números de daño de la comunidad. Después: correcciones propias a las reglas y PvP.
+- Correcciones propias a las reglas. Después: PvP (TTK y umbrales del stat Armas).
 - Después, de a un módulo: lista de god rolls, builds, asesor.

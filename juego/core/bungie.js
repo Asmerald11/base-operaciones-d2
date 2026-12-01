@@ -216,6 +216,8 @@
       await App.d2db.set('inventario', inv);
       App.d2inv.setCached(inv);
       App.emit('d2:inventario', inv);
+      // los números de la comunidad se actualizan junto con el inventario (si fallan, no frenan la sincronización)
+      if (App.d2comp) App.d2comp.load(m.defs, true).catch(() => {});
       return inv;
     })().finally(() => { syncing = null; App.emit('d2:sync', { step: 'fin' }); });
     return syncing;

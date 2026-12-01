@@ -3,8 +3,8 @@
    Toma la build armada y el objetivo, describe cada pieza con la base de conocimiento (o con lo que se
    reconoce en su descripción en inglés) y cruza las etiquetas con reglas. Cada aviso nombra las piezas,
    explica el porqué y dice de dónde sale la regla.
-   Entrada: { defs, build: { sub: {item, sel}, exo: {item}, w: [{item, sel} | null ×3] }, obj: { k, info } }
-   Salida:  { findings: [{ lvl, kind, text, src, w }], unknown: [nombres], score, light }
+   Entrada: { defs, build: { sub: {item, sel}, exo: {item}, w: [{item, sel} | null ×3] }, obj: { k, info }, nums? }
+   Salida:  { findings: [{ lvl, kind, text, src, w, bonus }], unknown: [nombres], dmg: [por arma], score, light }
    ========================================================= */
 (function () {
   'use strict';
@@ -81,10 +81,17 @@
     const { defs, build, obj } = input;
     const KB = App.d2kb;
     const k = (obj && obj.k) || {};
+    // números de la comunidad (Compendium), si están: { nombreNormalizado: { dmg: {min,max} } }
+    const nums = input.nums || null;
+    const num = (p) => (nums && p.en ? (nums[KB.norm(p.en)] || {}).dmg || null : null);
+    const nf = (v) => Number(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+    const pct = (d) => (d.min === d.max ? '+' + nf(d.min) + '%' : '+' + nf(d.min) + ' a +' + nf(d.max) + '%');
+    const withNum = (x) => { const d = num(x.p); return d ? ' (Compendium: ' + pct(d) + ' de daño)' : ''; };
+    const bossBonus = (x) => { const d = num(x.p); return d ? (d.min / 10) * ((k.jefe || 0) / 3) : 0; };
     const info = (obj && obj.info) || null;
     const ps = pieces(defs, build);
     const F = [];
-    const add = (lvl, kind, text, src, w) => F.push({ lvl, kind, text, src, w: w || null });
+    const add = (lvl, kind, text, src, w, bonus) => F.push({ lvl, kind, text, src, w: w || null, bonus: bonus || 0 });
     const name = (x) => x.p.n + ' (' + x.slotEs + ')';
     // "A", "A y B", "A, B y C", sin repetir
     const list = (arr) => { const u = [...new Set(arr)]; return u.length <= 1 ? (u[0] || '') : u.slice(0, -1).join(', ') + ' y ' + u[u.length - 1]; };
@@ -118,7 +125,7 @@
           const lvl = (k.jefe === 3 && (k.limpieza || 0) <= 1) ? 'bad' : 'warn';
           add(lvl, 'Objetivo', name(x) + ' necesita bajas para activarse: contra un jefe solo funciona si hay enemigos menores cerca.', x.prof.known ? 'juego' : 'desc', 'jefe');
         }
-        if (x.prof.boss) add('good', 'Objetivo', name(x) + ' suma daño contra jefes sin condiciones.', 'juego', 'jefe');
+        if (x.prof.boss) add('good', 'Objetivo', name(x) + ' suma daño contra jefes sin condiciones' + withNum(x) + '.', 'juego', 'jefe', bossBonus(x));
       }
     }
 
@@ -127,7 +134,7 @@
       for (const x of uniq(wPieces(2))) {
         const t = x.prof.trig;
         if (x.prof.known && x.prof.eff.includes('damage') && !x.prof.boss && !t.includes('kill') && !t.includes('precision_kill')) {
-          add('good', 'Objetivo', name(x) + ' suma daño sin depender de bajas: sirve contra jefes.', 'juego', 'jefe');
+          add('good', 'Objetivo', name(x) + ' suma daño sin depender de bajas: sirve contra jefes' + withNum(x) + '.', 'juego', 'jefe', bossBonus(x));
         }
       }
     }
@@ -258,10 +265,24 @@
       }
     }
 
-    // Puntaje: sinergias suman (más si tocan lo que el objetivo prioriza); avisos y problemas restan
+    // Números de la comunidad por arma: los perks de daño se multiplican entre sí (1 + bonus) × (1 + bonus) − 1
+    const dmg = [];
+    if (nums) {
+      for (const w of weapons) {
+        if (!w) continue;
+        const list = uniq(wPieces(w.i)).map((x) => ({ x, d: num(x.p) })).filter((o) => o.d);
+        if (!list.length) continue;
+        const dmgPerks = list.filter((o) => o.x.prof.known && o.x.prof.eff.includes('damage'));
+        const combined = dmgPerks.length > 1 ? Math.round((dmgPerks.reduce((a, o) => a * (1 + o.d.min / 100), 1) - 1) * 1000) / 10 : null;
+        dmg.push({ weapon: w.def.n, slot: w.es, perks: list.map((o) => ({ n: o.x.p.n, d: o.d, dmgPerk: dmgPerks.includes(o) })), combined });
+      }
+    }
+
+    // Puntaje: sinergias suman (más si tocan lo que el objetivo prioriza, y más cuanto más daño según el Compendium);
+    // avisos y problemas restan
     let score = 0;
     for (const f of F) {
-      if (f.lvl === 'good') score += 1 + (f.w ? (k[f.w] || 0) * 0.5 : 0);
+      if (f.lvl === 'good') score += 1 + (f.w ? (k[f.w] || 0) * 0.5 : 0) + (f.bonus || 0);
       else if (f.lvl === 'warn') score -= 1;
       else if (f.lvl === 'bad') score -= 3;
     }
@@ -269,7 +290,7 @@
     const light = bad ? 'rojo' : warn >= 2 ? 'amarillo' : 'verde';
     const order = { bad: 0, warn: 1, good: 2, info: 3 };
     F.sort((a, b) => order[a.lvl] - order[b.lvl]);
-    return { findings: F, unknown, score: Math.round(score * 10) / 10, light, SRC_ES };
+    return { findings: F, unknown, dmg, score: Math.round(score * 10) / 10, light, SRC_ES };
   }
 
   /* =========================================================
@@ -328,11 +349,11 @@
   /** Sugerencias con lo que ya está en la build (rápido: se calcula en vivo).
       input: { defs, build, obj, exoCands: [ítems de exóticos de la clase] } */
   function suggest(input) {
-    const { defs, build, obj } = input;
-    const base = run({ defs, build, obj });
+    const { defs, build, obj, nums } = input;
+    const base = run({ defs, build, obj, nums });
     const out = [];
     const consider = (s, b2) => {
-      const r = run({ defs, build: b2, obj });
+      const r = run({ defs, build: b2, obj, nums });
       const gain = Math.round((r.score - base.score) * 10) / 10;
       if (gain >= MIN_GAIN) out.push(Object.assign(s, { gain, score: r.score, light: r.light }, diff(base, r)));
     };
@@ -398,8 +419,8 @@
   /** Busca en todo el inventario un arma que encaje mejor en cada ranura (por partes, sin congelar la página).
       input: { defs, build, obj, candidates: [[ítems ranura 0], [ranura 1], [ranura 2]] }; onProgress(hechos, total) */
   function searchInventory(input, onProgress, isCancelled) {
-    const { defs, build, obj } = input;
-    const base = run({ defs, build, obj });
+    const { defs, build, obj, nums } = input;
+    const base = run({ defs, build, obj, nums });
     const total = input.candidates.reduce((a, c) => a + c.length, 0);
     const best = [null, null, null];
     let done = 0;
@@ -416,12 +437,12 @@
           // el arma tal como está y, además, el mejor cambio de un perk
           const b2 = cloneBuild(build);
           b2.w[k] = { item: it, sel: {} };
-          let bestR = run({ defs, build: b2, obj }), bestSel = {};
+          let bestR = run({ defs, build: b2, obj, nums }), bestSel = {};
           for (const s of weaponSockets(defs, b2.w[k])) {
             for (const h of s.opts.slice(1)) {
               const b3 = cloneBuild(b2);
               b3.w[k].sel[s.i] = h;
-              const r = run({ defs, build: b3, obj });
+              const r = run({ defs, build: b3, obj, nums });
               if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); }
             }
           }
