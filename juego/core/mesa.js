@@ -3,7 +3,7 @@
    Armás una build completa con tus ítems — personaje, subclase con aspectos y fragmentos, exótico
    de armadura y las tres armas con los perks que cada una puede tener — y elegís el objetivo:
    dónde (mazmorra o raid y dificultad, con sus campeones y modificadores posibles), qué rol y cuánto
-   pesa cada cosa. El diagnóstico de sinergias y conflictos se arma sobre esto (0.3.1).
+   pesa cada cosa. El diagnóstico (juego/core/evaluador.js) se recalcula con cada cambio.
    ========================================================= */
 (function () {
   'use strict';
@@ -248,25 +248,31 @@
     }
 
     function summary(cur) {
-      const subItem = st.sub && byId.get(st.sub.id);
-      const weps = (st.w || []).map((w) => w && byId.get(w.id)).filter(Boolean);
-      const elems = [...new Set(weps.map((w) => (defs.dmg[w.dmg] || {}).n).filter(Boolean))];
+      const ref = (slot) => (slot && byId.get(slot.id) ? { item: byId.get(slot.id), sel: slot.sel || {} } : null);
+      const res = App.d2eval.run({
+        defs,
+        build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
+        obj: { k: st.obj.k, info: cur ? cur.info : null }
+      });
       const plugs = chosenPlugs();
       const named = plugs.filter((p) => p.en).length;
-      const facts = [
-        el('li', null, el('strong', null, 'Subclase: '), subItem ? D(subItem.h).n + (SUB_ELEM[D(subItem.h).e] ? ' (' + SUB_ELEM[D(subItem.h).e] + ')' : '') : '—'),
-        el('li', null, el('strong', null, 'Elementos de las armas: '), elems.join(', ') || '—'),
-        el('li', null, el('strong', null, 'Piezas reconocibles: '), named + ' de ' + plugs.length,
-          plugs.length && named < plugs.length ? el('span', { class: 'muted' }, ' (faltan nombres en inglés: volvé a sincronizar)') : null)
-      ];
-      if (cur && cur.info.surges.length) {
-        const match = cur.info.surges.filter((s) => elems.includes(s) || (subItem && SUB_ELEM[D(subItem.h).e] === s));
-        facts.push(el('li', null, el('strong', null, 'Oleadas que aprovechás: '), match.join(', ') || 'ninguna'));
-      }
-      return el('div', { class: 'card ms-sec' },
-        el('h3', null, 'Diagnóstico'),
-        el('p', { class: 'muted small' }, 'Próximamente (0.3.1): sinergias, perks que se pisan entre sí o con tus pasivas, y combinaciones mejores para este objetivo. Por ahora, el resumen de lo que va a revisar:'),
-        el('ul', { class: 'ms-facts' }, facts));
+      const LIGHT = { verde: ['ms-light-ok', 'Buena combinación'], amarillo: ['ms-light-warn', 'Se puede mejorar'], rojo: ['ms-light-bad', 'Hay problemas'] };
+      const ICON = { bad: '❌', warn: '⚠️', good: '✅', info: 'ℹ️' };
+      const [lcls, ltxt] = LIGHT[res.light];
+      const counts = ['good', 'warn', 'bad'].map((l) => res.findings.filter((f) => f.lvl === l).length);
+      return el('div', { class: 'card ms-sec ms-diag' },
+        el('div', { class: 'ms-diag-head' },
+          el('h3', null, 'Diagnóstico'),
+          el('span', { class: 'ms-light ' + lcls, role: 'status' }, el('span', { class: 'ms-dot', 'aria-hidden': 'true' }), ltxt),
+          el('span', { class: 'muted small ms-score', title: 'Sinergias suman (más si tocan lo que el objetivo prioriza); avisos restan 1 y problemas 3.' }, 'Puntaje ' + (res.score > 0 ? '+' : '') + res.score)),
+        el('p', { class: 'muted small ms-counts' }, counts[0] + ' sinergias · ' + counts[1] + ' avisos · ' + counts[2] + ' problemas'),
+        res.findings.length ? el('ul', { class: 'ms-findings' }, res.findings.map((f) => el('li', { class: 'ms-f ms-f-' + f.lvl },
+          el('span', { class: 'ms-f-icon', 'aria-hidden': 'true' }, ICON[f.lvl]),
+          el('div', null,
+            el('div', null, el('span', { class: 'tag ms-f-kind' }, f.kind), ' ', f.text),
+            el('div', { class: 'muted ms-f-src' }, 'Regla: ' + res.SRC_ES[f.src]))))) : el('p', { class: 'muted small' }, 'Nada para marcar con lo que conozco de estas piezas.'),
+        res.unknown.length ? el('p', { class: 'small ms-unknown' }, '❔ Sin evaluar (todavía no los conozco): ', res.unknown.join(', ') + '.') : null,
+        el('p', { class: 'muted small ms-recog' }, 'Piezas reconocibles: ' + named + ' de ' + plugs.length + (plugs.length && named < plugs.length ? ' (faltan nombres en inglés: volvé a sincronizar)' : '') + '.'));
     }
 
     /* ---- builds guardadas ---- */

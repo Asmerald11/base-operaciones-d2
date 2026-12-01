@@ -4,6 +4,23 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.1 — 01/12/2026
+- **Diagnóstico en la mesa de pruebas.** Se recalcula con cada cambio (perk, fragmento, arma, objetivo o perilla). Muestra un semáforo (buena combinación, se puede mejorar, hay problemas), un puntaje y cada aviso con las piezas que nombra, el porqué y de dónde sale la regla.
+  - **No encaja:** perks de precisión en lanzacohetes, lanzagranadas o espadas; Bait and Switch sin las tres armas; Repulsor Brace sin nada que aplique debuffs de Vacío; piezas que mejoran "mientras sos Radiante" sin nada que te lo dé.
+  - **Objetivo:** perks de daño que necesitan bajas en el arma de poder cuando el objetivo es daño a jefes (aviso o problema según las perillas); Vorpal Weapon suma; falta de energía de habilidades o de supervivencia cuando el objetivo las prioriza.
+  - **Se pisan:** dos fuentes de Radiante, o dos debuffs al enemigo (Debilitar, Divinity, Tractor Cannon…). Según la guía de Court, esos bonus no se suman entre sí y cuenta el mayor.
+  - **Redundante:** dos perks de recarga en la misma arma, o un perk de recarga cuando tu exótico ya la cubre (Peacekeepers, Actium War Rig, Ophidian Aspect).
+  - **Sinergias:** un arma que aplica un efecto de subclase (quemadura, sacudida, Volátil, ralentizar…) con aspectos o fragmentos que trabajan con ese efecto; Radiante con piezas que lo aprovechan; explosiones que consiguen bajas para otro perk de la misma arma. Si el efecto es de otro elemento que tu subclase, lo aclara.
+  - **Contexto:** oleadas de la actividad que tu daño aprovecha (o no) y campeones posibles.
+  - **Stats:** cuánto cambian los stats del arma con los perks que elegiste respecto de cómo la tenés.
+  - **Sin evaluar:** los perks que todavía no conoce. Prefiere decirlo antes que adivinar.
+- **Base de conocimiento** con unos 50 perks de armas, 3 exóticos de armadura y 3 armas que aplican debuffs, reconocidos por su nombre en inglés. Aspectos, fragmentos y perks que no están en la base se reconocen por su descripción en inglés: efectos de subclase, Radiante, Debilitar, precisión y bajas.
+- Cómo se probó:
+  - Prueba del motor con builds armadas a mano, una por regla, incluidos los casos que no deben avisar. Pasan todas.
+  - En el navegador, una build con problemas conocidos (precisión en lanzacohetes, Kill Clip contra jefes, dos fuentes de Radiante, dos debuffs, exótico redundante) da exactamente esos avisos y las sinergias esperadas. Sacar el arma o mover una perilla actualiza el diagnóstico en el momento.
+  - Sin nombres en inglés no evalúa nada por error.
+  - En celular no hay desborde. Las pruebas anteriores siguen pasando.
+
 ## 0.3.0 — 01/12/2026
 - **Mesa de pruebas**, una pestaña nueva en Theorycrafting para armar una build completa con tus ítems:
   - Personaje.
