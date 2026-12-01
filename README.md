@@ -13,6 +13,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 - **Theorycrafting**: tu inventario leído de Bungie (armas y armaduras con perks, mods y stats reales), con búsqueda, filtros y detalle. Solo lectura.
   - **Mesa de pruebas**: armás una build completa (subclase con aspectos y fragmentos, exótico, tres armas con sus perks) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Builds guardadas.
   - **Diagnóstico en vivo**: sinergias, piezas que se pisan, redundancias, perks que no encajan con el arma o el objetivo, oleadas y cambios de stats. Cada aviso dice por qué y de dónde sale la regla. Base de conocimiento en `juego/core/conocimiento.js`, reglas en `juego/core/evaluador.js`.
+  - **Mejoras posibles**: prueba combinaciones de perks, aspectos y fragmentos, otros exóticos y armas de todo tu inventario, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
 - Enlaces: DIM y light.gg.
@@ -52,5 +53,5 @@ Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga f
 
 ## Próximos pasos
 
-- 0.3.2: sugerencias de combinaciones mejores. 0.3.3: números de daño de la comunidad. Después: correcciones propias a las reglas y PvP.
+- 0.3.3: números de daño de la comunidad. Después: correcciones propias a las reglas y PvP.
 - Después, de a un módulo: lista de god rolls, builds, asesor.

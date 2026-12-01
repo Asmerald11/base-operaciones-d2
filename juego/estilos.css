@@ -120,3 +120,17 @@
 .ms-f-src { font-size: .75rem; margin-top: 3px; }
 .ms-unknown { margin: 10px 0 0; color: var(--muted); }
 .ms-recog { margin: 8px 0 0; }
+
+/* ---------- Mejoras posibles ---------- */
+.ms-sug-box { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ms-sug-box h4 { margin: 0 0 4px; font-size: .95rem; }
+.ms-sug-status { margin: 0 0 8px; }
+.ms-sugs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ms-sug { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 9px 11px; }
+.ms-sug-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ms-sug-t { flex: 1 1 200px; font-weight: 600; font-size: .9rem; }
+.ms-sug-gain { color: var(--ok); border-color: var(--ok); }
+.ms-sug-lines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: .8rem; color: var(--muted); }
+.ms-sug-l.ok span, .ms-sug-l.add span { color: var(--ok); }
+.ms-sug-l.lose span { color: var(--muted); }
+.ms-sug-l.warn span { color: #e8b923; }

@@ -122,6 +122,22 @@
       }
     }
 
+    // 3b) Objetivo: lo que suma a lo que priorizás
+    if (power && (k.jefe || 0) >= 2) {
+      for (const x of uniq(wPieces(2))) {
+        const t = x.prof.trig;
+        if (x.prof.known && x.prof.eff.includes('damage') && !x.prof.boss && !t.includes('kill') && !t.includes('precision_kill')) {
+          add('good', 'Objetivo', name(x) + ' suma daño sin depender de bajas: sirve contra jefes.', 'juego', 'jefe');
+        }
+      }
+    }
+    if ((k.limpieza || 0) >= 2) {
+      for (const w of weapons) {
+        if (!w) continue;
+        for (const x of uniq(wPieces(w.i))) if (x.prof.known && x.prof.eff.includes('aoe')) add('good', 'Objetivo', name(x) + ' hace daño en área: ayuda a limpiar.', 'juego', 'limpieza');
+      }
+    }
+
     // 4) Se pisan: potenciadores (Radiante y similares) y debuffs no se suman entre sí
     const radiant = uniq(ps.filter((x) => x.prof.grantsRadiant));
     if (radiant.length >= 2) {
@@ -197,8 +213,10 @@
       if (energy.length) add('good', 'Objetivo', list(energy.map(name)) + (energy.length > 1 ? ' te devuelven' : ' te devuelve') + ' energía de habilidades.', 'juego', 'habilidades');
       else add('warn', 'Objetivo', 'Ninguna arma te devuelve energía de habilidades, y el objetivo las prioriza. Sirven perks como Demolitionist, Wellspring o Pugilist.', 'juego', 'habilidades');
     }
-    if ((k.supervivencia || 0) >= 2 && !ps.some((x) => x.prof.eff.includes('survival'))) {
-      add('info', 'Objetivo', 'Ningún perk de arma te cura ni te protege; para supervivencia sirven perks como Unrelenting o Heal Clip (o lo que dé tu subclase).', 'juego', 'supervivencia');
+    if ((k.supervivencia || 0) >= 2) {
+      const surv = uniq(ps.filter((x) => x.prof.eff.includes('survival')));
+      if (surv.length) add('good', 'Objetivo', list(surv.map(name)) + (surv.length > 1 ? ' te ayudan' : ' te ayuda') + ' a sobrevivir.', 'juego', 'supervivencia');
+      else add('info', 'Objetivo', 'Ningún perk de arma te cura ni te protege; para supervivencia sirven perks como Unrelenting o Heal Clip (o lo que dé tu subclase).', 'juego', 'supervivencia');
     }
 
     // 10) Contexto: oleadas y campeones posibles
@@ -254,5 +272,174 @@
     return { findings: F, unknown, score: Math.round(score * 10) / 10, light, SRC_ES };
   }
 
-  App.d2eval = { run, profile, detect, SRC_ES };
+  /* =========================================================
+     Sugerencias: prueba alternativas y propone las que mejoran el diagnóstico
+     Solo usa lo que cada pieza puede tener de verdad: las opciones de cada ranura del arma, los aspectos y
+     fragmentos desbloqueados (sin repetir) y tus otros exóticos de la clase. Cada sugerencia dice qué resuelve,
+     qué suma y qué pierde, comparando los avisos de antes y de después.
+     ========================================================= */
+  const MIN_GAIN = 1;          // menos que esto no vale la pena proponerlo
+  const MAX_COMBOS = 256;      // si un arma tiene más combinaciones, se prueba ranura por ranura
+
+  function diff(base, r) {
+    const has = (res, f) => res.findings.some((g) => g.text === f.text);
+    return {
+      solves: base.findings.filter((f) => (f.lvl === 'bad' || f.lvl === 'warn') && !has(r, f)).map((f) => f.text),
+      adds: r.findings.filter((f) => f.lvl === 'good' && !has(base, f)).map((f) => f.text),
+      loses: base.findings.filter((f) => f.lvl === 'good' && !has(r, f)).map((f) => f.text),
+      creates: r.findings.filter((f) => (f.lvl === 'bad' || f.lvl === 'warn') && !has(base, f)).map((f) => f.text)
+    };
+  }
+
+  // Ranuras de rasgos de un arma que se pueden cambiar, con sus opciones (la puesta primero)
+  function weaponSockets(defs, ref) {
+    const out = [];
+    ref.item.so.forEach((s, i) => {
+      if (!s.vis) return;
+      const cur = ref.sel[i] !== undefined ? ref.sel[i] : s.p;
+      const p = defs.item[cur];
+      if (!p || !TRAIT_PC.test(p.pc || '') || /intrinsics/i.test(p.pc || '')) return;
+      const opts = [...new Set([cur, s.p, ...s.opts])].filter((h) => defs.item[h] && defs.item[h].n);
+      if (opts.length > 1) out.push({ i, opts, orig: s.p });
+    });
+    return out;
+  }
+
+  // Todas las combinaciones (o, si son demasiadas, cambiar una ranura por vez)
+  function combos(socks) {
+    const total = socks.reduce((a, s) => a * s.opts.length, 1);
+    if (total <= MAX_COMBOS) {
+      let acc = [{}];
+      for (const s of socks) {
+        const next = [];
+        for (const c of acc) for (const h of s.opts) next.push(Object.assign({}, c, { [s.i]: h }));
+        acc = next;
+      }
+      return acc.slice(1);   // la primera es la combinación actual
+    }
+    const out = [];
+    for (const s of socks) for (const h of s.opts.slice(1)) out.push({ [s.i]: h });
+    return out;
+  }
+
+  const cloneBuild = (b) => ({ sub: b.sub && { item: b.sub.item, sel: Object.assign({}, b.sub.sel) }, exo: b.exo && { item: b.exo.item, sel: {} }, w: (b.w || []).map((w) => w && { item: w.item, sel: Object.assign({}, w.sel) }) });
+  const normSel = (item, sel) => { const o = {}; for (const [i, h] of Object.entries(sel)) if (!item.so[i] || item.so[i].p !== h) o[i] = h; return o; };
+
+  /** Sugerencias con lo que ya está en la build (rápido: se calcula en vivo).
+      input: { defs, build, obj, exoCands: [ítems de exóticos de la clase] } */
+  function suggest(input) {
+    const { defs, build, obj } = input;
+    const base = run({ defs, build, obj });
+    const out = [];
+    const consider = (s, b2) => {
+      const r = run({ defs, build: b2, obj });
+      const gain = Math.round((r.score - base.score) * 10) / 10;
+      if (gain >= MIN_GAIN) out.push(Object.assign(s, { gain, score: r.score, light: r.light }, diff(base, r)));
+    };
+    const N = (h) => (defs.item[h] || {}).n || '?';
+
+    // perks de cada arma
+    (build.w || []).forEach((ref, k) => {
+      if (!ref || !ref.item || !defs.item[ref.item.h]) return;
+      const socks = weaponSockets(defs, ref);
+      for (const c of combos(socks)) {
+        const b2 = cloneBuild(build);
+        Object.assign(b2.w[k].sel, c);
+        const changes = socks.filter((s) => c[s.i] !== undefined && c[s.i] !== (ref.sel[s.i] !== undefined ? ref.sel[s.i] : ref.item.so[s.i].p))
+          .map((s) => ({ from: ref.sel[s.i] !== undefined ? ref.sel[s.i] : ref.item.so[s.i].p, to: c[s.i] }));
+        if (!changes.length) continue;
+        consider({ type: 'perks', k, sel: normSel(ref.item, b2.w[k].sel),
+          text: 'En ' + defs.item[ref.item.h].n + ' (' + SLOT_ES[k] + '): ' + changes.map((x) => 'cambiá ' + N(x.from) + ' por ' + N(x.to)).join(', ') + '.' }, b2);
+      }
+    });
+
+    // aspectos y fragmentos: un cambio por vez, sin repetir dentro de la categoría
+    const sub = build.sub;
+    const subDef = sub && sub.item && defs.item[sub.item.h];
+    if (subDef) {
+      for (const [, idxs] of subDef.sc || []) {
+        for (const i of idxs) {
+          const s = sub.item.so[i];
+          if (!s || !s.vis || s.opts.length < 2) continue;
+          const cur = sub.sel[i] !== undefined ? sub.sel[i] : s.p;
+          const used = new Set(idxs.filter((j) => j !== i).map((j) => (sub.sel[j] !== undefined ? sub.sel[j] : (sub.item.so[j] || {}).p)));
+          for (const h of new Set(s.opts)) {
+            if (h === cur || used.has(h) || !defs.item[h] || !defs.item[h].n) continue;
+            const b2 = cloneBuild(build);
+            b2.sub.sel[i] = h;
+            consider({ type: 'sub', i, h, text: 'En la subclase: cambiá ' + N(cur) + ' por ' + N(h) + '.' }, b2);
+          }
+        }
+      }
+    }
+
+    // otros exóticos de la clase
+    for (const it of input.exoCands || []) {
+      if (build.exo && build.exo.item && it.id === build.exo.item.id) continue;
+      const b2 = cloneBuild(build);
+      b2.exo = { item: it, sel: {} };
+      consider({ type: 'exo', id: it.id, text: (build.exo && build.exo.item ? 'Cambiá el exótico ' + N(build.exo.item.h) + ' por ' : 'Usá el exótico ') + N(it.h) + '.' }, b2);
+    }
+
+    // las mejores primero; por arma y por subclase, una sola (la mejor) para no repetir variantes de lo mismo
+    out.sort((a, b) => b.gain - a.gain || a.text.length - b.text.length);
+    const seen = new Set();
+    const top = [];
+    for (const s of out) {
+      const key = s.type === 'perks' ? 'w' + s.k : s.type === 'sub' ? 'sub' + s.i : 'exo';
+      if (seen.has(key)) continue;
+      seen.add(key);
+      top.push(s);
+      if (top.length >= 5) break;
+    }
+    return { base, list: top };
+  }
+
+  /** Busca en todo el inventario un arma que encaje mejor en cada ranura (por partes, sin congelar la página).
+      input: { defs, build, obj, candidates: [[ítems ranura 0], [ranura 1], [ranura 2]] }; onProgress(hechos, total) */
+  function searchInventory(input, onProgress, isCancelled) {
+    const { defs, build, obj } = input;
+    const base = run({ defs, build, obj });
+    const total = input.candidates.reduce((a, c) => a + c.length, 0);
+    const best = [null, null, null];
+    let done = 0;
+    const jobs = [];
+    input.candidates.forEach((list, k) => list.forEach((it) => jobs.push([k, it])));
+    return new Promise((resolve) => {
+      const step = () => {
+        if (isCancelled && isCancelled()) { resolve(null); return; }
+        const t0 = Date.now();
+        while (jobs.length && Date.now() - t0 < 30) {
+          const [k, it] = jobs.shift();
+          done++;
+          if (build.w[k] && build.w[k].item && build.w[k].item.id === it.id) continue;
+          // el arma tal como está y, además, el mejor cambio de un perk
+          const b2 = cloneBuild(build);
+          b2.w[k] = { item: it, sel: {} };
+          let bestR = run({ defs, build: b2, obj }), bestSel = {};
+          for (const s of weaponSockets(defs, b2.w[k])) {
+            for (const h of s.opts.slice(1)) {
+              const b3 = cloneBuild(b2);
+              b3.w[k].sel[s.i] = h;
+              const r = run({ defs, build: b3, obj });
+              if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); }
+            }
+          }
+          const gain = Math.round((bestR.score - base.score) * 10) / 10;
+          if (gain >= MIN_GAIN && (!best[k] || gain > best[k].gain)) {
+            const N = (h) => (defs.item[h] || {}).n || '?';
+            const perks = Object.values(bestSel).map(N);
+            best[k] = Object.assign({ type: 'weapon', k, id: it.id, sel: bestSel, gain, score: bestR.score,
+              text: 'Usá ' + N(it.h) + ' como ' + SLOT_ES[k] + (build.w[k] && build.w[k].item ? ' en lugar de ' + N(build.w[k].item.h) : '') + (perks.length ? ', con ' + perks.join(' y ') : '') + '.' }, diff(base, bestR));
+          }
+        }
+        if (onProgress) onProgress(done, total);
+        if (jobs.length) setTimeout(step, 0);
+        else resolve(best.filter(Boolean).sort((a, b) => b.gain - a.gain));
+      };
+      step();
+    });
+  }
+
+  App.d2eval = { run, profile, detect, suggest, searchInventory, SRC_ES };
 })();

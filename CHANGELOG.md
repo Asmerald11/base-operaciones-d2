@@ -4,6 +4,22 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.2 — 01/12/2026
+- **Mejoras posibles en la mesa de pruebas.** Debajo del diagnóstico, la herramienta prueba alternativas por su cuenta y propone las que lo mejoran, ordenadas por cuánto suben el puntaje.
+  - **Con lo que ya está en la build:** todas las combinaciones de perks que cada arma puede tener; cambiar un aspecto o un fragmento por otro desbloqueado, sin repetir fragmentos; tus otros exóticos de la clase.
+  - **En todo tu inventario:** un arma que encaje mejor en cada ranura (con su mejor cambio de perk), con dónde está (bóveda o qué personaje). Corre sola, por partes, sin congelar la página. Si cambiás algo mientras busca, se cancela y arranca de nuevo.
+  - Cada sugerencia dice qué **resuelve** (problemas y avisos que desaparecen), qué **suma** (sinergias nuevas), qué **pierde** y si aparece algún **aviso nuevo**. Tiene un botón **Aplicar**.
+  - Solo se propone lo que sube el puntaje al menos 1 punto, y una sugerencia por arma (la mejor). Si no hay nada mejor, lo dice.
+- **Reglas nuevas que suman según el objetivo:**
+  - perks de daño que no dependen de bajas en el arma de poder, para daño a jefes;
+  - perks de daño en área, para limpieza;
+  - perks que curan o protegen, para supervivencia.
+  Así las sugerencias apuntan a lo que priorizás.
+- Cómo se probó:
+  - Prueba del motor: propone el cambio de perks que resuelve los dos problemas de un lanzacohetes; en la subclase resuelve la doble fuente de Radiante sin repetir fragmentos; cambia el exótico redundante; no propone nada cuando no hay mejora; encuentra en el inventario el arma con Vorpal Weapon. Tarda 1,4 ms por cálculo y 37 ms para 300 armas.
+  - En el navegador, aplicando las sugerencias una tras otra, la build de prueba pasa de "Hay problemas" (−4,5) a "Buena combinación" (+13). Queda un único aviso, que el inventario no puede resolver, y lo dice.
+  - Mover las perillas rápido no deja resultados viejos. En celular no hay desborde. Las pruebas anteriores siguen pasando.
+
 ## 0.3.1 — 01/12/2026
 - **Diagnóstico en la mesa de pruebas.** Se recalcula con cada cambio (perk, fragmento, arma, objetivo o perilla). Muestra un semáforo (buena combinación, se puede mejorar, hay problemas), un puntaje y cada aviso con las piezas que nombra, el porqué y de dónde sale la regla.
   - **No encaja:** perks de precisión en lanzacohetes, lanzagranadas o espadas; Bait and Switch sin las tres armas; Repulsor Brace sin nada que aplique debuffs de Vacío; piezas que mejoran "mientras sos Radiante" sin nada que te lo dé.

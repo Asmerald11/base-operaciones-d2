@@ -272,7 +272,71 @@
             el('div', null, el('span', { class: 'tag ms-f-kind' }, f.kind), ' ', f.text),
             el('div', { class: 'muted ms-f-src' }, 'Regla: ' + res.SRC_ES[f.src]))))) : el('p', { class: 'muted small' }, 'Nada para marcar con lo que conozco de estas piezas.'),
         res.unknown.length ? el('p', { class: 'small ms-unknown' }, '❔ Sin evaluar (todavía no los conozco): ', res.unknown.join(', ') + '.') : null,
-        el('p', { class: 'muted small ms-recog' }, 'Piezas reconocibles: ' + named + ' de ' + plugs.length + (plugs.length && named < plugs.length ? ' (faltan nombres en inglés: volvé a sincronizar)' : '') + '.'));
+        el('p', { class: 'muted small ms-recog' }, 'Piezas reconocibles: ' + named + ' de ' + plugs.length + (plugs.length && named < plugs.length ? ' (faltan nombres en inglés: volvé a sincronizar)' : '') + '.'),
+        suggestions(cur));
+    }
+
+    /* ---- mejoras posibles: primero con lo que ya está en la build, después buscando en todo el inventario ---- */
+    let sugToken = 0;
+    function suggestions(cur) {
+      const my = ++sugToken;
+      const list = el('ul', { class: 'ms-sugs' });
+      const status = el('p', { class: 'muted small ms-sug-status' }, 'Buscando mejoras…');
+      const box = el('div', { class: 'ms-sug-box' }, el('h4', null, '💡 Mejoras posibles'), status, list);
+      const ref = (slot) => (slot && byId.get(slot.id) ? { item: byId.get(slot.id), sel: Object.assign({}, slot.sel || {}) } : null);
+      const input = {
+        defs,
+        build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
+        obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
+        exoCands: inv.items.filter((it) => D(it.h) && D(it.h).t === 2 && D(it.h).tier === 6 && D(it.h).cls === cls())
+      };
+      let found = [];
+      const show = (searching) => {
+        found.sort((a, b) => b.gain - a.gain);
+        list.replaceChildren(...found.slice(0, 6).map(sugItem));
+        status.textContent = searching ? (found.length ? 'Buscando también en todo tu inventario…' : 'Buscando en todo tu inventario…')
+          : found.length ? 'Solo con piezas que tenés y opciones que cada arma puede tener.' : 'No encontré cambios que mejoren esta build para este objetivo.';
+      };
+      setTimeout(() => {
+        if (my !== sugToken) return;
+        found = App.d2eval.suggest(input).list;
+        show(true);
+        input.candidates = INV().WEAPON_SLOTS.map((b) => inv.items.filter((it) => D(it.h) && D(it.h).t === 3 && D(it.h).b === b));
+        App.d2eval.searchInventory(input, null, () => my !== sugToken).then((res) => {
+          if (!res || my !== sugToken) return;
+          // si el arma nueva gana más que cambiarle perks a la actual en esa ranura, quedan las dos: elegís vos
+          found = found.concat(res);
+          show(false);
+        });
+      }, 0);
+      return box;
+    }
+
+    function sugItem(sg) {
+      const lines = [
+        ...sg.solves.map((t) => el('li', { class: 'ms-sug-l ok' }, el('span', { 'aria-hidden': 'true' }, '✔ '), 'Resuelve: ' + t)),
+        ...sg.adds.map((t) => el('li', { class: 'ms-sug-l add' }, el('span', { 'aria-hidden': 'true' }, '➕ '), 'Suma: ' + t)),
+        ...sg.loses.map((t) => el('li', { class: 'ms-sug-l lose' }, el('span', { 'aria-hidden': 'true' }, '➖ '), 'Pierde: ' + t)),
+        ...sg.creates.map((t) => el('li', { class: 'ms-sug-l warn' }, el('span', { 'aria-hidden': 'true' }, '⚠ '), 'Nuevo aviso: ' + t))
+      ];
+      return el('li', { class: 'ms-sug' },
+        el('div', { class: 'ms-sug-head' },
+          el('span', { class: 'ms-sug-t' }, sg.text),
+          el('span', { class: 'tag ms-sug-gain', title: 'Cuánto sube el puntaje del diagnóstico' }, '+' + sg.gain),
+          el('button', { class: 'btn btn-sm', onclick: () => applySug(sg) }, 'Aplicar')),
+        sg.type === 'weapon' && byId.get(sg.id) ? el('div', { class: 'muted small ms-sug-where' }, 'Está en: ' + locShort(byId.get(sg.id))) : null,
+        lines.length ? el('ul', { class: 'ms-sug-lines' }, lines) : null);
+    }
+
+    function applySug(sg) {
+      if (sg.type === 'perks') st.w[sg.k].sel = Object.assign({}, sg.sel);
+      else if (sg.type === 'sub') {
+        const s = byId.get(st.sub.id).so[sg.i];
+        if (s && s.p === sg.h) delete st.sub.sel[sg.i]; else st.sub.sel[sg.i] = sg.h;
+      } else if (sg.type === 'exo') st.exo = sg.id;
+      else if (sg.type === 'weapon') { st.w = st.w || [null, null, null]; st.w[sg.k] = { id: sg.id, sel: Object.assign({}, sg.sel) }; }
+      save(); draw();
+      app.toast('Cambio aplicado. Si no te convence, lo deshacés eligiendo de nuevo en la build.', 'ok');
     }
 
     /* ---- builds guardadas ---- */
