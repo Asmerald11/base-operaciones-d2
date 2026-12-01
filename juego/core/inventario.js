@@ -1,7 +1,7 @@
 /* =========================================================
    Inventario de Destiny 2: arma una copia compacta a partir de la respuesta de Bungie (GetProfile)
-   Se queda con armas y armaduras: dónde están, poder, elemento, stats reales y los perks/mods
-   de cada ranura (el elegido y los que se pueden poner). Se guarda en IndexedDB.
+   Se queda con armas, armaduras y subclases: dónde están, poder, elemento, stats reales y los perks/mods
+   de cada ranura (el elegido y los que se pueden poner; en la subclase, aspectos y fragmentos). Se guarda en IndexedDB.
    ========================================================= */
 (function () {
   'use strict';
@@ -27,7 +27,7 @@
         const iid = it.itemInstanceId;
         if (!iid) continue;
         const d = defs.item[it.itemHash];
-        if (!d || (d.t !== 2 && d.t !== 3)) continue;
+        if (!d || (d.t !== 2 && d.t !== 3 && d.t !== 16)) continue;   // armas, armaduras y subclases
         const I = inst[iid] || {};
         const st = (stats[iid] && stats[iid].stats) || {};
         const so = (socks[iid] && socks[iid].sockets) || [];

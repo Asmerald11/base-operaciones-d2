@@ -29,13 +29,7 @@ App.register({
     /* ---------- Utilidades ---------- */
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const D = (h) => defs && defs.item[h];
-    const icon = (path, cls, alt) => {
-      if (!path) return el('span', { class: cls + ' tc-noimg' });
-      const img = el('img', { class: cls, src: B.img(path), alt: alt || '', loading: 'lazy', decoding: 'async' });
-      img.addEventListener('load', () => App.sources.image('bungie-img', 'Íconos de Bungie', B.BASE, true), { once: true });
-      img.addEventListener('error', () => { img.classList.add('tc-broken'); App.sources.image('bungie-img', 'Íconos de Bungie', B.BASE, false); }, { once: true });
-      return img;
-    };
+    const icon = App.d2ui.icon;
     const charOf = (id) => inv && inv.chars.find((c) => c.id === id);
     const locLabel = (it) => {
       if (it.loc === 'vault') return 'Bóveda';
@@ -46,15 +40,13 @@ App.register({
       return s;
     };
     const statName = (h) => (defs.stat[h] || {}).n || '';
-    const fmtStat = (v) => (v > 0 ? '+' : '') + v;
-    const plugTitle = (p) => [p.n, p.d, (p.inv || []).filter((s) => statName(s[0])).map((s) => fmtStat(s[1]) + ' ' + statName(s[0]) + (s[2] ? ' (con condición)' : '')).join(' · ')].filter(Boolean).join('\n');
 
     /* ---------- Preparar el índice ---------- */
     function prepare() {
       index = { armas: [], armaduras: [] };
       for (const it of inv.items) {
         const d = D(it.h);
-        if (!d) continue;
+        if (!d || (d.t !== 2 && d.t !== 3)) continue;
         const plugs = [];
         for (const s of it.so) {
           for (const h of [s.p, ...s.opts]) { const p = D(h); if (p && p.n) plugs.push(p.n); }
@@ -204,15 +196,22 @@ App.register({
       if (!inv) { app.fill(body, el('div', { class: 'card muted' }, 'Cuando sincronices, acá aparecen tus armas y armaduras.')); return; }
       if (!defs) { app.fill(body, el('div', { class: 'card muted' }, 'Falta la base de datos del juego en este navegador. Conectá con Bungie y tocá Sincronizar.')); return; }
       if (!index) prepare();
+      const tabs = el('div', { class: 'tabs tc-tabs' },
+        [['armas', 'Armas (' + index.armas.length + ')'], ['armaduras', 'Armaduras (' + index.armaduras.length + ')'], ['mesa', 'Mesa de pruebas']].map(([k, label]) =>
+          el('button', { class: 'tab' + (st.tab === k ? ' active' : ''), onclick: () => { st.tab = k; saveSt(); shown = PAGE; open = null; drawBody(); } }, label)));
+      if (st.tab === 'mesa') {
+        const mesaBox = el('div', { class: 'ms-wrap' });
+        app.fill(body, tabs, mesaBox);
+        App.d2mesa.render(mesaBox, { defs, inv, store, app });
+        return;
+      }
       const armas = st.tab === 'armas';
       const f = armas ? st.fA : st.fR;
       const search = el('input', { type: 'search', class: 'tc-search', placeholder: armas ? 'Buscar por nombre, tipo o perk' : 'Buscar por nombre o perk', value: f.q || '', 'aria-label': 'Buscar' });
       let t = null;
       search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { setF(armas ? 'fA' : 'fR', 'q', search.value.trim()); }, 180); });
       app.fill(body,
-        el('div', { class: 'tabs tc-tabs' },
-          ['armas', 'armaduras'].map((k) => el('button', { class: 'tab' + (st.tab === k ? ' active' : ''), onclick: () => { st.tab = k; saveSt(); shown = PAGE; open = null; drawBody(); } },
-            (k === 'armas' ? 'Armas' : 'Armaduras') + ' (' + index[k].length + ')'))),
+        tabs,
         el('div', { class: 'tc-filters' }, search, armas ? filtersArmas(index.armas) : filtersArmaduras()),
         countBox, listBox);
       drawList();
@@ -281,9 +280,7 @@ App.register({
       return rows;
     }
 
-    function chip(p, active) {
-      return el('span', { class: 'tc-chip' + (active ? ' on' : ''), title: plugTitle(p) }, icon(p.i, 'tc-chip-i', ''), el('span', null, p.n));
-    }
+    const chip = (p, active) => App.d2ui.chip(defs, p, { active });
 
     function socketRows(e) {
       const { it, d } = e;

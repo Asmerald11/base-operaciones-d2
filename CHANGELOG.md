@@ -4,6 +4,30 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.0 — 01/12/2026
+- **Mesa de pruebas**, una pestaña nueva en Theorycrafting para armar una build completa con tus ítems:
+  - Personaje.
+  - Subclase con súper, aspectos y fragmentos. Se cambian entre los que tenés desbloqueados, y un fragmento ya puesto en otra ranura no se puede repetir.
+  - Exótico de armadura (para mirar sus perks).
+  - Las tres armas, con los perks que cada una puede tener. Lo cambiado queda marcado.
+  - Arranca con lo que el personaje tiene equipado.
+- **Objetivo**, armado en tres partes:
+  - **Dónde:** general, o una mazmorra o raid con su dificultad. De cada una muestra los campeones posibles (y qué hace falta contra cada uno), las oleadas de elemento y otros modificadores. Todo sale de la base de datos de Bungie, así que están todas sin cargarlas a mano. Bungie lista los modificadores posibles, no solo los de esta semana.
+  - **Rol:** daño a jefes, limpieza, campeones o soporte.
+  - **Perillas** de cuánto pesa cada cosa. Si tocás una, el rol pasa a "Personalizado".
+- **Builds guardadas** con nombre: se guardan, se cargan y viajan en "Exportar datos". Si una usa un ítem que ya no está en tu inventario, se avisa.
+- **Resumen** de lo que va a revisar el diagnóstico: subclase y su elemento, elementos de las armas, piezas reconocibles y oleadas que aprovechás. El diagnóstico de sinergias y conflictos llega en la 0.3.1.
+- **La sincronización trae más datos:**
+  - las subclases de cada personaje con sus opciones;
+  - los nombres en inglés de cada pieza, para reconocerla en la base de conocimiento sin depender de la traducción;
+  - las mazmorras y raids con sus modificadores.
+  La primera sincronización después de actualizar vuelve a bajar la base de datos del juego, esta vez con esas tablas.
+- Si la tabla de actividades o la de nombres en inglés falla o cambia de formato, la sincronización sigue sin esa parte y entra en el aviso de fuentes.
+- Cómo se probó: contra el Bungie de prueba, ahora con subclases, tablas en inglés, mazmorras y raids. Se incluyeron trampas: una actividad de otro modo, el modo 84, una actividad sin nombre y un modificador que no existe.
+  - Armado de la build, cambio de fragmentos y perks, objetivo con campeones y oleadas, perillas, builds guardadas, recarga y exportar.
+  - Un ítem que desaparece del inventario, Bungie sin tablas en inglés, y celular sin desborde.
+  - Las pruebas anteriores (inventario, inicio de sesión, errores, Rutina, convivencia con TD2 y lector por pedazos) siguen pasando.
+
 ## 0.2.0 — 01/12/2026
 - **Nuevo módulo: Theorycrafting.** Tu inventario de Destiny 2 adentro de la herramienta, leído directo de Bungie. El enlace a DIM sigue en el menú.
   - **Conectar con Bungie:** inicio de sesión con la aplicación registrada en bungie.net (tipo "Public", permiso de solo lectura). La sesión dura una hora; los datos sincronizados quedan guardados y se pueden mirar sin sesión.

@@ -29,6 +29,14 @@ function slimItem(d) {
       sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []])
     };
   }
+  if (t === 16) {   // subclase: sus ranuras son súper, habilidades, aspectos y fragmentos
+    const so = d.sockets || {};
+    return {
+      n: p.name || '', i: p.icon || '', t, cls: d.classType === undefined ? 3 : d.classType,
+      e: (d.talentGrid && d.talentGrid.hudDamageType) || 0,
+      sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []])
+    };
+  }
   if (d.plug) {
     const pc = d.plug.plugCategoryIdentifier || '';
     if (COSMETIC.test(pc)) return null;
@@ -43,14 +51,37 @@ function slimItem(d) {
 const SLIM = {
   DestinyInventoryItemDefinition: {
     key: 'item', slim: slimItem,
-    // filtro barato sobre el texto antes de interpretarlo: solo armas, armaduras y plugs
-    want: (s) => s.indexOf('"plug":{') !== -1 || /"itemType":[23],/.test(s)
+    // filtro barato sobre el texto antes de interpretarlo: solo armas, armaduras, subclases y plugs
+    want: (s) => s.indexOf('"plug":{') !== -1 || /"itemType":(2|3|16),/.test(s)
   },
   DestinyStatDefinition: { key: 'stat', slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '' }) },
   DestinySocketCategoryDefinition: { key: 'cat', slim: (d) => ({ n: (d.displayProperties || {}).name || '', style: d.categoryStyle || 0 }) },
   DestinyDamageTypeDefinition: { key: 'dmg', slim: (d) => ({ n: (d.displayProperties || {}).name || '', i: (d.displayProperties || {}).icon || '', e: d.enumValue || 0 }) },
   DestinyInventoryBucketDefinition: { key: 'bucket', slim: (d) => ({ n: (d.displayProperties || {}).name || '' }) },
-  DestinyStatGroupDefinition: { key: 'sg', slim: (d) => ({ ss: (d.scaledStats || []).map((s) => [s.statHash, s.maximumValue || 0, s.displayAsNumeric ? 1 : 0]) }) }
+  DestinyStatGroupDefinition: { key: 'sg', slim: (d) => ({ ss: (d.scaledStats || []).map((s) => [s.statHash, s.maximumValue || 0, s.displayAsNumeric ? 1 : 0]) }) },
+  // Mazmorras (modo 82) y raids (modo 4), con sus modificadores posibles (campeones, oleadas, escudos…)
+  DestinyActivityDefinition: { key: 'act', optional: true, slim: slimActivity, want: (s) => /"activityModeTypes":\[[^\]]*\b(82|4)\b|"directActivityModeType":(82|4)\b/.test(s) },
+  DestinyActivityModifierDefinition: { key: 'mod', optional: true, slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '', i: (d.displayProperties || {}).icon || '' }) }
+};
+
+function slimActivity(d) {
+  const modes = d.activityModeTypes || [];
+  const dm = d.directActivityModeType;
+  const mode = modes.includes(82) || dm === 82 ? 'dungeon' : modes.includes(4) || dm === 4 ? 'raid' : null;
+  const p = d.displayProperties || {};
+  if (!mode || !p.name) return null;
+  return {
+    n: p.name, on: (d.originalDisplayProperties && d.originalDisplayProperties.name) || '', mode,
+    mods: (d.modifiers || []).map((m) => m.activityModifierHash).filter(Boolean),
+    pl: d.activityLightLevel || 0, img: d.pgcrImage || ''
+  };
+}
+
+/* Segunda pasada en inglés: solo nombres (y descripciones de perks y modificadores) de lo que ya se guardó.
+   Sirve para reconocer cada pieza en la base de conocimiento sin depender de la traducción. */
+const EN = {
+  DestinyInventoryItemDefinition: { key: 'item', want: SLIM.DestinyInventoryItemDefinition.want, desc: (v) => v.t !== 2 && v.t !== 3 },
+  DestinyActivityModifierDefinition: { key: 'mod', desc: () => true }
 };
 
 /* Lector por pedazos de un JSON con forma { "hash": { … }, "hash": { … } }.
@@ -85,19 +116,28 @@ function makeScanner(onEntry) {
   };
 }
 
-async function readTable(base, table, path) {
-  const spec = SLIM[table];
+async function readTable(base, table, path, existing, lang) {
+  const spec = existing ? EN[table] : SLIM[table];
   const res = await fetch(base + path);
   if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
-  const out = {};
+  const out = existing || {};
   let count = 0, bytes = 0, lastPost = 0;
   const onEntry = (txt) => {
     if (spec.want && !spec.want(txt)) return;
     let d;
     try { d = JSON.parse(txt); } catch (e) { const er = new Error('formato inesperado en ' + table); er.format = true; throw er; }
-    if (d.redacted || d.blacklisted) return;
+    if (d.redacted || d.blacklisted || d.hash === undefined) return;
+    if (existing) {
+      const v = out[d.hash];
+      if (!v) return;
+      const p = d.displayProperties || {};
+      v.en = p.name || '';
+      if (spec.desc(v)) v.ed = p.description || '';
+      count++;
+      return;
+    }
     const v = spec.slim(d);
-    if (v && d.hash !== undefined) { out[d.hash] = v; count++; }
+    if (v) { out[d.hash] = v; count++; }
   };
   const feed = makeScanner(onEntry);
   if (res.body && res.body.getReader) {
@@ -108,7 +148,7 @@ async function readTable(base, table, path) {
       if (done) break;
       bytes += value.byteLength;
       feed(dec.decode(value, { stream: true }));
-      if (bytes - lastPost > 2e6) { lastPost = bytes; post({ type: 'progress', table, bytes }); }
+      if (bytes - lastPost > 2e6) { lastPost = bytes; post({ type: 'progress', table, bytes, lang }); }
     }
     feed(dec.decode());
   } else {
@@ -116,18 +156,36 @@ async function readTable(base, table, path) {
     bytes = txt.length;
     feed(txt);
   }
-  post({ type: 'progress', table, bytes, done: true });
-  if (!count) { const e = new Error('la tabla ' + table + ' llegó vacía'); e.format = true; throw e; }
+  post({ type: 'progress', table, bytes, lang, done: true });
+  // las actividades son un extra: si Bungie cambia cómo las arma, la sincronización sigue sin ellas
+  if (!count && !existing && !spec.optional) { const e = new Error('la tabla ' + table + ' llegó vacía'); e.format = true; throw e; }
   return out;
 }
 
 if (typeof self !== 'undefined') self.onmessage = async (ev) => {
-  const { base, paths } = ev.data || {};
+  const { base, paths, pathsEn } = ev.data || {};
   const defs = {};
   try {
     for (const table of Object.keys(SLIM)) {
-      if (!paths[table]) { const e = new Error('falta la tabla ' + table + ' en el manifest'); e.format = true; throw e; }
-      defs[SLIM[table].key] = await readTable(base, table, paths[table]);
+      if (!paths[table]) {
+        if (SLIM[table].optional) { defs[SLIM[table].key] = {}; continue; }
+        const e = new Error('falta la tabla ' + table + ' en el manifest'); e.format = true; throw e;
+      }
+      try {
+        defs[SLIM[table].key] = await readTable(base, table, paths[table], null, 'local');
+      } catch (e) {
+        if (!SLIM[table].optional) throw e;
+        defs[SLIM[table].key] = {};
+        post({ type: 'warn', table, message: e.message, status: e.status || 0 });
+      }
+    }
+    if (pathsEn) {
+      for (const table of Object.keys(EN)) {
+        // los nombres en inglés son un extra: si fallan, se sigue sin ellos
+        if (pathsEn[table]) {
+          try { await readTable(base, table, pathsEn[table], defs[EN[table].key], 'en'); } catch (e) { post({ type: 'warn', table, lang: 'en', message: e.message, status: e.status || 0 }); }
+        }
+      }
     }
     post({ type: 'done', defs });
   } catch (e) {
@@ -136,4 +194,4 @@ if (typeof self !== 'undefined') self.onmessage = async (ev) => {
 };
 
 // Para las pruebas: el mismo lector, accesible si se carga fuera de un worker
-if (typeof module !== 'undefined') module.exports = { makeScanner, slimItem, SLIM };
+if (typeof module !== 'undefined') module.exports = { makeScanner, slimItem, slimActivity, SLIM, EN };

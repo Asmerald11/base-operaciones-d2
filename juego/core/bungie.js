@@ -15,7 +15,7 @@
   const AUTH_URL = BASE + '/es/OAuth/Authorize';
   const SESSION_KEY = App.prefix.replace(/:$/, '') + '-sesion';
   const STATE_KEY = App.prefix + 'bungie-state';
-  const MANIFEST_SCHEMA = 1;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
+  const MANIFEST_SCHEMA = 2;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
   const SRC_API = ['bungie-api', 'API de Bungie'];
   const SRC_MANIFEST = ['bungie-manifest', 'Base de datos del juego (Bungie)'];
   // Componentes de GetProfile: perfil, bóveda, personajes, inventarios, equipado, instancias, stats, sockets, perks posibles
@@ -152,19 +152,20 @@
     return defsMem;
   }
 
-  function runWorker(base, paths, onProgress) {
+  function runWorker(base, paths, pathsEn, onProgress, warnings) {
     return new Promise((resolve, reject) => {
       let w;
       try { w = new Worker('juego/core/manifest-worker.js?v=' + App.version); } catch (e) { reject(e); return; }
       w.onmessage = (ev) => {
         const m = ev.data || {};
         if (m.type === 'progress') { if (onProgress) onProgress(m); return; }
+        if (m.type === 'warn') { warnings.push(m); console.warn('Base de datos del juego:', m.table, m.lang || '', m.message); return; }
         w.terminate();
         if (m.type === 'done') resolve(m.defs);
         else reject(bErr(m.message || 'Falló la descarga', { status: m.status, kind: m.format ? 'format' : undefined }));
       };
       w.onerror = (ev) => { w.terminate(); reject(bErr('Falló el proceso que lee la base de datos: ' + (ev.message || 'error'))); };
-      w.postMessage({ base, paths });
+      w.postMessage({ base, paths, pathsEn });
     });
   }
 
@@ -177,14 +178,20 @@
     const have = await storedDefs();
     if (!force && have && have.version === info.version && have.lang === lang) return have;
     let defs;
+    const warnings = [];
     try {
-      defs = await runWorker(BASE, langs[lang], onProgress);
+      defs = await runWorker(BASE, langs[lang], lang !== 'en' ? langs.en : null, onProgress, warnings);
     } catch (e) {
       reportFail(SRC_MANIFEST, BASE + '/common/destiny2_content/json/', e, e.kind === 'format' ? 'format' : 'fetch');
       throw bErr('No se pudo bajar la base de datos del juego: ' + e.message, { kind: e.kind });
     }
     App.sources.ok(SRC_MANIFEST[0], SRC_MANIFEST[1], BASE + '/common/destiny2_content/json/', 'theorycrafting');
-    defsMem = { version: info.version, lang, schema: MANIFEST_SCHEMA, savedAt: Date.now(), defs };
+    // una tabla opcional que desapareció (404) o cambió de formato también se avisa, aunque la sincronización siga
+    for (const w of warnings) {
+      const e = bErr(w.message, { status: w.status });
+      reportFail(['bungie-manifest-extra', 'Base de datos del juego: ' + (w.lang === 'en' ? 'nombres en inglés' : 'mazmorras y raids') + ' (Bungie)'], BASE + '/common/destiny2_content/json/', e, w.status ? 'fetch' : 'format');
+    }
+    defsMem = { version: info.version, lang, schema: MANIFEST_SCHEMA, savedAt: Date.now(), defs, warnings: warnings.map((w) => w.table + (w.lang ? ' (' + w.lang + ')' : '') + ': ' + w.message) };
     await App.d2db.set('manifest', defsMem).catch((e) => { console.warn('No se guardó la base de datos del juego', e); });
     return defsMem;
   }

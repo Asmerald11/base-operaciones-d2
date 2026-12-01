@@ -11,6 +11,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 - **Inicio**: resumen, estado de las fuentes de datos y cómo agregar módulos.
 - **Notas**: notas con etiquetas y búsqueda.
 - **Theorycrafting**: tu inventario leído de Bungie (armas y armaduras con perks, mods y stats reales), con búsqueda, filtros y detalle. Solo lectura.
+  - **Mesa de pruebas**: armás una build completa (subclase con aspectos y fragmentos, exótico, tres armas con sus perks) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Builds guardadas.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
 - Enlaces: DIM y light.gg.
@@ -22,7 +23,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 | `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
 | `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
 | `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
-| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (Bungie, inventario, guardado en IndexedDB, lector del manifest), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (Bungie, inventario, guardado en IndexedDB, lector del manifest, mesa de pruebas, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
 | `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
 
 El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,
@@ -50,5 +51,6 @@ Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga f
 
 ## Próximos pasos
 
-- Theorycrafting: comparar armas lado a lado y probar combinaciones de perks sobre una copia.
+- 0.3.1: diagnóstico en la mesa de pruebas (sinergias, perks que se pisan entre sí o con pasivas, piezas que no encajan con el objetivo).
+- 0.3.2: sugerencias de combinaciones mejores. 0.3.3: números de daño de la comunidad. Después: correcciones propias a las reglas y PvP.
 - Después, de a un módulo: lista de god rolls, builds, asesor.

@@ -68,3 +68,35 @@
   .tc-row { padding: 8px 10px; gap: 10px; }
   .tc-head-btns { flex-wrap: wrap; }
 }
+
+/* ---------- Mesa de pruebas ---------- */
+.ms-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); align-items: start; }
+.ms-build, .ms-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ms-build .card + .card, .ms-side .card + .card { margin-top: 0; }
+.ms-sec h3 { margin: 0; font-size: 1rem; }
+.ms-sec-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+.ms-sec-head select { width: auto; max-width: 100%; min-width: 0; flex: 1 1 220px; }
+.ms-sec-inline .ms-sec-head { margin-bottom: 0; }
+.ms-item-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.ms-build .tc-sockets { gap: 8px; }
+.tc-chip.pick { cursor: pointer; font: inherit; font-size: .8rem; }
+.tc-chip.pick:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.tc-chip.pick:disabled { opacity: .4; cursor: not-allowed; }
+.ms-changed > .tc-chip.on { box-shadow: 0 0 0 2px var(--accent); }
+.ms-more { padding: 2px 8px; }
+.ms-field { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.ms-facts { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.ms-mod { margin: 2px 3px 0 0; }
+.ms-knobs { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.ms-knob { display: grid; grid-template-columns: 110px 1fr 48px; gap: 8px; align-items: center; }
+.ms-knob .stat-label { min-width: 0; }
+.ms-knob .range { flex: none; }
+.ms-knob-v { font-size: .8rem; color: var(--muted); text-align: right; }
+.ms-save input { flex: 1 1 160px; }
+.ms-builds { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ms-builds li { display: flex; gap: 6px; align-items: center; }
+.ms-build-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 980px) {
+  .ms-grid { grid-template-columns: 1fr; }
+}
