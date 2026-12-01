@@ -5,3 +5,66 @@
   --accent: #e3b341;
   --accent-soft: rgba(227, 179, 65, 0.14);
 }
+
+/* ---------- Theorycrafting ---------- */
+.tc-head-row { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tc-head-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 260px; }
+.tc-head-btns { flex-wrap: nowrap; }
+.tc-note { margin: 12px 0 0; }
+.tc-ok { color: var(--ok); }
+.tc-error { color: var(--danger); }
+.tc-progress { color: var(--accent); }
+.tc-body { margin-top: 14px; }
+.tc-tabs { margin-bottom: 10px; }
+.tc-filters { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tc-filters .tc-search { grid-column: 1 / -1; }
+.tc-sel { padding: 7px 9px; }
+.tc-count { margin: 10px 2px 6px; }
+.tc-list { display: flex; flex-direction: column; gap: 6px; }
+.tc-more { align-self: center; margin-top: 6px; }
+
+.tc-item { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.tc-item.tier-6 { border-left-color: #ceae33; }
+.tc-item.tier-5 { border-left-color: #7b4f9e; }
+.tc-item.tier-4 { border-left-color: #5076a3; }
+.tc-item.tier-3 { border-left-color: #366f42; }
+.tc-item.open { border-color: var(--accent); border-left-width: 4px; }
+.tc-row { display: flex; gap: 12px; align-items: center; width: 100%; padding: 8px 12px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tc-row:hover { background: var(--panel-2); }
+.tc-icon-wrap { position: relative; flex: 0 0 auto; width: 48px; height: 48px; }
+.tc-icon { width: 48px; height: 48px; border-radius: 4px; display: block; background: var(--bg-2); object-fit: cover; }
+.tc-noimg, .tc-broken { display: block; width: 48px; height: 48px; border-radius: 4px; background: var(--bg-2); }
+.tc-dmg { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); padding: 1px; }
+.tc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.tc-name { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-weight: 600; }
+.tc-sub { color: var(--muted); font-size: .85rem; }
+.tc-perks { font-size: .82rem; color: var(--text); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-pw { font-weight: 700; font-size: 1.05rem; color: var(--accent); min-width: 44px; text-align: right; }
+.tc-gt { color: var(--accent); border-color: var(--accent); }
+.tc-mw { color: #e8c75a; border-color: #e8c75a; }
+.tc-lock { font-size: .8rem; }
+
+.tc-detail { padding: 4px 14px 14px 72px; display: grid; gap: 16px; grid-template-columns: minmax(220px, 1fr) minmax(260px, 2fr); }
+.tc-stats { display: grid; grid-template-columns: max-content minmax(60px, 1fr) 34px; gap: 6px 10px; align-items: center; align-content: start; }
+.tc-stat { display: contents; }
+.tc-stat .stat-label { min-width: 0; }
+.tc-bar { height: 8px; background: var(--bg-2); border-radius: 4px; overflow: hidden; }
+.tc-bar-fill { display: block; height: 100%; background: var(--accent); }
+.tc-stat-v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-total > * { border-top: 1px solid var(--line); padding-top: 6px; align-self: stretch; }
+.tc-sockets { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tc-cat-name { margin-bottom: 4px; }
+.tc-socket { display: flex; gap: 6px; flex-wrap: wrap; padding: 5px 0; border-top: 1px dashed var(--line); }
+.tc-cat-name + .tc-socket { border-top: 0; padding-top: 0; }
+.tc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); font-size: .8rem; color: var(--muted); max-width: 100%; }
+.tc-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.tc-chip-i { width: 20px; height: 20px; border-radius: 50%; flex: 0 0 auto; }
+.tc-chip .tc-noimg, .tc-chip .tc-broken { width: 20px; height: 20px; border-radius: 50%; }
+.tc-detail-foot { grid-column: 1 / -1; margin: 0; }
+
+@media (max-width: 760px) {
+  .tc-filters { grid-template-columns: 1fr 1fr; }
+  .tc-detail { grid-template-columns: 1fr; padding: 4px 12px 12px; }
+  .tc-row { padding: 8px 10px; gap: 10px; }
+  .tc-head-btns { flex-wrap: wrap; }
+}

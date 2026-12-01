@@ -7,6 +7,15 @@ App.juego = {
   id: 'd2',
   nombre: 'Destiny 2',
 
+  /* Aplicación registrada en bungie.net/en/Application (tipo "Public", permiso de solo lectura).
+     Estos dos datos son públicos por diseño: una aplicación "Public" no tiene contraseña secreta.
+     idioma: el de los nombres de ítems y perks ('es-mx', 'es' o 'en'). */
+  bungie: {
+    apiKey: '7b4384ebe97b4242b97141d80a37fc83',
+    clientId: '57246',
+    idioma: 'es-mx'
+  },
+
   /* Rutina semanal. Horas en UTC; dia: 0 = domingo … 6 = sábado.
      Destiny 2 reinicia todo a las 17:00 UTC (14:00 en Argentina). Bungie lo anuncia como
      10:00 o 9:00 del Pacífico según el horario de verano de EE. UU., pero en UTC no cambia.

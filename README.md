@@ -10,6 +10,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 
 - **Inicio**: resumen, estado de las fuentes de datos y cómo agregar módulos.
 - **Notas**: notas con etiquetas y búsqueda.
+- **Theorycrafting**: tu inventario leído de Bungie (armas y armaduras con perks, mods y stats reales), con búsqueda, filtros y detalle. Solo lectura.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
 - Enlaces: DIM y light.gg.
@@ -21,7 +22,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 | `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
 | `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
 | `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
-| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces), `robot.mjs`, `estilos.css`, y más adelante `core/` y `modules/` propios | Sí |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (Bungie, inventario, guardado en IndexedDB, lector del manifest), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
 | `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
 
 El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,
@@ -39,10 +40,15 @@ Cambios dentro de lo que ya existe suben el último número (0.1.x); un módulo 
 Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga falta, se suma
 `.github/workflows/actualizar-datos.yml` (el mismo que en el repo de TD2) y se completa `juego/robot.mjs`.
 
+## Bungie
+
+- Aplicación registrada en bungie.net/en/Application: tipo **Public**, permiso *Read your Destiny 2 information*,
+  Redirect URL `https://asmerald11.github.io/base-operaciones-d2/` y Origin Header `https://asmerald11.github.io`.
+- La API Key y el client_id están en `juego/juego.js` (`App.juego.bungie`). En una aplicación Public son públicos por diseño: no hay contraseña secreta.
+- Un cliente Public no recibe token de refresco: la sesión dura una hora. Los datos sincronizados quedan guardados.
+- La base de datos del juego (manifest) se baja de Bungie y se guarda en el navegador; no se copia al repo.
+
 ## Próximos pasos
 
-- Inicio de sesión con Bungie para leer el inventario. Requiere registrar una aplicación en
-  bungie.net/en/Application con el origen `https://asmerald11.github.io`. Un cliente público
-  (sin servidor) no recibe token de refresco, así que la sesión dura una hora: alcanza para
-  sincronizar el inventario a pedido y guardarlo en el navegador.
-- Después, de a un módulo: comparador, lista de god rolls, builds, asesor.
+- Theorycrafting: comparar armas lado a lado y probar combinaciones de perks sobre una copia.
+- Después, de a un módulo: lista de god rolls, builds, asesor.
