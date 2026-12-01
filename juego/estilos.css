@@ -1,0 +1,7 @@
+/* Estilos propios de Destiny 2 (se cargan después de core/styles.css) */
+
+/* Acento dorado, para distinguir esta herramienta de la de The Division 2 de un vistazo */
+:root {
+  --accent: #e3b341;
+  --accent-soft: rgba(227, 179, 65, 0.14);
+}

@@ -1,0 +1,48 @@
+# Base de Operaciones D2
+
+Herramienta web modular para Destiny 2. Usa el mismo núcleo que la
+[Base de Operaciones de The Division 2](https://github.com/Asmerald11/base-operaciones):
+cada parte es un módulo independiente y todo lo que guardás queda en tu navegador.
+
+👉 **https://asmerald11.github.io/base-operaciones-d2/**
+
+## Módulos
+
+- **Inicio**: resumen, estado de las fuentes de datos y cómo agregar módulos.
+- **Notas**: notas con etiquetas y búsqueda.
+- **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
+  (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
+- Enlaces: DIM y light.gg.
+
+## Estructura
+
+| Carpeta | Qué hay | ¿Se toca? |
+| --- | --- | --- |
+| `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
+| `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
+| `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces), `robot.mjs`, `estilos.css`, y más adelante `core/` y `modules/` propios | Sí |
+| `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
+
+El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,
+aunque las dos estén publicadas en `asmerald11.github.io`.
+
+**Traer mejoras del núcleo:** copiar de nuevo `core/`, `modules/` y `scripts/` desde el repo de TD2.
+
+## Versiones
+
+La versión está en el `?v=` de cada `<script>` y `<link>` de `index.html`.
+Cambios dentro de lo que ya existe suben el último número (0.1.x); un módulo nuevo sube el del medio.
+
+## Robot de datos
+
+Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga falta, se suma
+`.github/workflows/actualizar-datos.yml` (el mismo que en el repo de TD2) y se completa `juego/robot.mjs`.
+
+## Próximos pasos
+
+- Inicio de sesión con Bungie para leer el inventario. Requiere registrar una aplicación en
+  bungie.net/en/Application con el origen `https://asmerald11.github.io`. Un cliente público
+  (sin servidor) no recibe token de refresco, así que la sesión dura una hora: alcanza para
+  sincronizar el inventario a pedido y guardarlo en el navegador.
+- Después, de a un módulo: comparador, lista de god rolls, builds, asesor.
