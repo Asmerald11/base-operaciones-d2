@@ -165,3 +165,40 @@
 .ms-stats { margin-top: 10px; }
 .ms-stats summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 .ms-stats .tc-stats { margin-top: 8px; }
+
+/* ---------- Armadura legendaria y objetivo de stats (mesa) ---------- */
+.ms-arm { display: grid; gap: 8px; }
+.ms-arm-piece { background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.ms-arm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ms-arm-head > strong { min-width: 9.5em; }
+.ms-arm-head .tc-sel { flex: 1 1 12em; min-width: 0; }
+.ms-arm-exo { color: var(--accent); border-color: var(--accent); }
+.ms-energy { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ms-energy.over { color: var(--danger); font-weight: 700; }
+.ms-mod { align-items: center; }
+.ms-mod-kind { min-width: 3.2em; }
+.ms-mod-empty { padding: 3px 0; }
+.ms-mod-opts { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.ms-bonus { margin-top: 10px; }
+.ms-bonus-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-size: .88rem; }
+.ms-bonus-list ul { list-style: none; margin: 3px 0 0; padding-left: 4px; display: grid; gap: 3px; }
+.ms-bonus-list li.off { color: var(--muted); }
+.ms-bonus-list li.on span { color: var(--ok); }
+.ms-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.ms-goal { display: grid; gap: 3px; }
+.ms-goal input { width: 100%; }
+.ms-plan-t { width: 100%; border-collapse: collapse; font-size: .85rem; margin: 6px 0 10px; }
+.ms-plan-t th, .ms-plan-t td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ms-plan-t th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.ms-plan-bars { margin-bottom: 8px; grid-template-columns: max-content minmax(60px, 1fr) max-content; }
+.ms-plan-stat .tc-bar { position: relative; }
+.ms-plan-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); transform: translateX(-1px); }
+.ms-plan-stat.ok .tc-stat-v { color: var(--ok); }
+.ms-plan-stat.short .tc-stat-v { color: var(--danger); }
+.ms-plan-ok { color: var(--ok); }
+.tc-bonus { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 6px; }
+.tc-set-pieces { margin: 4px 0 10px; padding-left: 18px; }
+@media (max-width: 560px) {
+  .ms-plan-t { display: block; overflow-x: auto; }
+  .ms-arm-head > strong { min-width: 0; flex-basis: 100%; }
+}

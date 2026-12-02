@@ -4,6 +4,40 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.6 — 02/12/2026
+- **Armadura legendaria en la mesa de pruebas.** Además del exótico, ahora están las otras cuatro piezas:
+  - **Sets con bonos:** elegís el set de cada pieza y se muestran los bonos de 2 y 4 piezas (activos o no). El diagnóstico los evalúa: si se pisan con otra cosa (por ejemplo, dos fuentes de Radiante), si trabajan con tu subclase (quemadura, debilitar…), si piden un tipo de arma que no llevás, si una pieza suelta no activa nada o si con una más activás el bono de 4.
+  - **Mods de cada pieza** con su costo de energía (⚡ usada/11). Los que no entran aparecen deshabilitados, y pasarse de energía es un problema. Mods que piden un tipo de arma, un elemento o una munición (Hand Cannon Loader, Solar Siphon, Heavy Ammo Finder…): sinergia si llevás esa arma, aviso si no.
+  - **Objetivo de stats:** ponés a cuánto querés llegar en Armas, Salud, Clase, Granada, Súper y Cuerpo a cuerpo (hasta 200). Calcula el mejor plan con piezas tier 5 con obra maestra:
+    - qué arquetipo buscar en cada pieza y si importa el tercer stat;
+    - qué mod de stat va en cada pieza, según la energía que le queda;
+    - qué ajustes (+5/−5) completan lo que falta.
+    
+    Cuenta lo que suman o restan los fragmentos y avisa cuánto falta si no se llega. Botón **Poner estos mods de stat en la armadura**.
+  - Las **sugerencias y Optimizar** también cambian sets (una pieza, o 2 y 4 piezas del mismo set en las ranuras donde menos se pierde) y mods.
+- **Biblioteca: Sets de armadura**, con búsqueda por nombre o por bono ("grenade"), filtro por clase, bonos, piezas por clase y de dónde salen. **🧪 Usar en la mesa (4 piezas)** las pone en las ranuras libres.
+- **La biblioteca baja dos tablas más** de Bungie: los sets y los perks de sus bonos (de la tabla de perks se guardan solo los de los sets). Además guarda el costo de energía de los mods, los arquetipos y el tipo de munición de cada arma. Hace falta **volver a bajar la biblioteca**: la pantalla lo avisa y las builds no se pierden.
+- Correcciones:
+  - Al elegir una subclase, todas las ranuras de aspectos y de fragmentos arrancaban con la misma opción, que en el juego no se puede repetir. Ahora cada una arranca con una distinta.
+  - Las sugerencias ya no repiten el mismo cambio para dos ranuras iguales.
+- Cómo se probó:
+  - **Lector:** contra un Bungie de prueba con 4 sets (uno solo para una clase y sin piernas), uno sin bonos (queda afuera) y 4.000 perks de relleno (se guardan solo los 8 de los sets). También 12 arquetipos, mods de stat y de cada ranura con energía, y una ranura de ajuste que no se mezcla con los mods.
+  - **Prueba del motor (34 casos):**
+    - Se pisan: el bono "Radiante" con Ember of Torches. Sinergia con quemadura. Pieza suelta. Energía de habilidades por un bono.
+    - Bono de lanzacohetes con y sin lanzacohetes. Hand Cannon Loader sin cañón de mano. Heavy Ammo Finder con arma pesada.
+    - 11 de energía entra justo y 14 es un problema.
+    - Planes de stats: con fragmentos, imposible y sin energía.
+    - Sugerencias de sets y mods sin repetidos.
+  - **En el navegador:**
+    - Sets en la biblioteca y Usar en la mesa.
+    - Selección de sets y mods.
+    - Objetivo de stats: 100/150 sin mods; 160/170 con un mod de +10 y uno de +5, que el botón pone; 200 en tres stats avisa lo que falta.
+    - Optimizar con cambios de set y mods.
+    - Al recargar la armadura queda igual. Cambiar de clase limpia sets y mods pero conserva el objetivo.
+    - Aviso de biblioteca vieja.
+    - En celular no hay desborde.
+  - Las pruebas anteriores (biblioteca, mesa, fallas de Bungie, Rutina) siguen pasando.
+
 ## 0.3.5 — 01/12/2026
 - **Theorycrafting ya no usa tu cuenta de Bungie.** Ahora es una hoja en blanco con todo el juego disponible:
   - **📚 Biblioteca:** todas las armas y exóticos de armadura del juego. Cada uno muestra sus stats base, todos los perks que pueden salir en cada columna (solo los que todavía salen) y de dónde se consigue. Se busca por nombre, tipo o perks: "frenzy incandescent" muestra las armas que pueden tener los dos. Filtros por ranura, tipo, elemento, rareza, clase y ranura de armadura. **🧪 Usar en la mesa** la lleva a la mesa de pruebas.

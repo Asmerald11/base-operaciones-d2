@@ -11,10 +11,11 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 - **Inicio**: resumen, estado de las fuentes de datos y cómo agregar módulos.
 - **Notas**: notas con etiquetas y búsqueda.
 - **Theorycrafting**: una hoja en blanco con todo el juego a mano. No usa tu cuenta de Bungie.
-  - **Biblioteca**: todas las armas y exóticos de armadura del juego, con todos los perks que pueden salir en cada columna, stats base y de dónde se consiguen. Búsqueda por nombre, tipo o perks ("frenzy incandescent"), filtros y botón **Usar en la mesa**. Catálogo en `juego/core/catalogo.js`.
-  - **Mesa de pruebas**: armás una build desde cero (clase, subclase con súper, aspectos y fragmentos, exótico de armadura, tres armas con los perks que elijas) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Stats de cada arma con los perks elegidos. Builds guardadas.
+  - **Biblioteca**: todas las armas, exóticos de armadura y sets de armadura (con sus bonos de 2 y 4 piezas) del juego, con todos los perks que pueden salir en cada columna, stats base y de dónde se consiguen. Búsqueda por nombre, tipo o perks ("frenzy incandescent"), filtros y botón **Usar en la mesa**. Catálogo en `juego/core/catalogo.js`.
+  - **Mesa de pruebas**: armás una build desde cero (clase, subclase con súper, aspectos y fragmentos, exótico de armadura, las otras cuatro piezas con su set y sus mods, tres armas con los perks que elijas) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Stats de cada arma con los perks elegidos. Builds guardadas.
   - **Diagnóstico en vivo**: sinergias, piezas que se pisan, redundancias, perks que no encajan con el arma o el objetivo, oleadas y cambios de stats. Cada aviso dice por qué y de dónde sale la regla. Base de conocimiento en `juego/core/conocimiento.js`, reglas en `juego/core/evaluador.js`.
-  - **Mejoras posibles**: prueba combinaciones de perks, aspectos, fragmentos, exóticos y armas de todo el juego, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar. Botón **Optimizar** con Deshacer.
+  - **Armadura**: set de cada pieza con sus bonos activos, mods de cada pieza con su costo de energía (11 por pieza) y **objetivo de stats**: ponés a cuánto querés llegar en cada stat y calcula qué arquetipo buscar en cada pieza, qué mods de stat y qué ajustes completan, contando lo que suman los fragmentos. Lógica en `juego/core/armadura.js`.
+  - **Mejoras posibles**: prueba combinaciones de perks, aspectos, fragmentos, exóticos, sets, mods de armadura y armas de todo el juego, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar. Botón **Optimizar** con Deshacer.
   - **Números de la comunidad**: porcentajes de daño de cada perk leídos en vivo del Destiny Data Compendium (hoja "Weapon Perks"), total multiplicado por arma y puntaje ponderado por daño. Lector en `juego/core/compendio.js`.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
@@ -27,7 +28,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 | `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
 | `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
 | `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
-| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (biblioteca de Bungie, catálogo, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (biblioteca de Bungie, catálogo, armadura, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
 | `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
 
 El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,

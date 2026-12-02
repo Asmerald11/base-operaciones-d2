@@ -1,7 +1,7 @@
 /* =========================================================
    Theorycrafting — la biblioteca de Destiny 2 y un papel en blanco para armar builds
-   - Biblioteca: todas las armas y exóticos de armadura del juego, con los perks que pueden salir en cada columna,
-     stats base, números de la comunidad y de dónde sale cada uno. Búsqueda por nombre, tipo o perk.
+   - Biblioteca: todas las armas, exóticos de armadura y sets de armadura del juego, con los perks que pueden salir en
+     cada columna, stats base, bonos de set, números de la comunidad y de dónde sale cada uno. Búsqueda por nombre, tipo o perk.
    - Mesa de pruebas: armás una build con cualquier pieza del juego y se calculan diagnóstico y sugerencias.
    No usa tu cuenta de Bungie: la base de datos del juego es pública (solo hace falta la API Key).
    ========================================================= */
@@ -19,7 +19,7 @@ App.register({
     const CAT_INTRINSIC = 3956125808;
 
     const saved = store.get('state', {});
-    const st = { tab: saved.tab === 'mesa' ? 'mesa' : 'biblioteca', kind: saved.kind === 'armor' ? 'armor' : 'weapons', f: saved.f || {}, sort: saved.sort || 'name' };
+    const st = { tab: saved.tab === 'mesa' ? 'mesa' : 'biblioteca', kind: ['armor', 'sets'].includes(saved.kind) ? saved.kind : 'weapons', f: saved.f || {}, sort: saved.sort || 'name' };
     const saveSt = () => store.set('state', { tab: st.tab, kind: st.kind, f: st.f, sort: st.sort });
     let defs = null, version = null, shown = PAGE, open = null, progress = null, error = null, outdated = false, index = null, mesaOff = null;
 
@@ -46,19 +46,24 @@ App.register({
           el('span', { class: 'muted' }, ' · ' + nW + ' armas · ' + nE + ' exóticos de armadura · guardada ' + App.data.ago(new Date(version.savedAt).toISOString()))));
         lines.push(el('div', { class: 'small muted' }, 'Versión de Bungie ' + version.version + ' (' + version.lang + '). No usa tu cuenta: la biblioteca es pública.'));
       } else {
-        lines.push(el('div', null, el('strong', null, 'La biblioteca del juego todavía no está en este navegador')));
-        lines.push(el('div', { class: 'small muted' }, 'Se baja una sola vez (varias decenas de MB) y queda guardada. No usa tu cuenta de Bungie.'));
+        if (B.stale()) {
+          lines.push(el('div', null, el('strong', null, 'Hay que volver a bajar la biblioteca')));
+          lines.push(el('div', { class: 'small muted' }, 'La herramienta se actualizó y ahora usa datos que la biblioteca guardada no tiene (sets y mods de armadura). Tus builds no se pierden.'));
+        } else {
+          lines.push(el('div', null, el('strong', null, 'La biblioteca del juego todavía no está en este navegador')));
+          lines.push(el('div', { class: 'small muted' }, 'Se baja una sola vez (varias decenas de MB) y queda guardada. No usa tu cuenta de Bungie.'));
+        }
       }
       if (busy && progress) lines.push(el('div', { class: 'small tc-progress' }, progress));
       if (outdated && !busy) lines.push(el('div', { class: 'small tc-progress' }, 'Bungie publicó una versión nueva de la base de datos.'));
       if (error) lines.push(el('div', { class: 'small tc-error', role: 'alert' }, error));
       const btn = !defs || outdated
-        ? el('button', { class: 'btn btn-primary', disabled: busy, onclick: () => download(true) }, busy ? 'Bajando…' : defs ? '↻ Actualizar la biblioteca' : '⬇ Bajar la biblioteca')
+        ? el('button', { class: 'btn btn-primary', disabled: busy, onclick: () => download(true) }, busy ? 'Bajando…' : defs ? '↻ Actualizar la biblioteca' : B.stale() ? '⬇ Volver a bajar la biblioteca' : '⬇ Bajar la biblioteca')
         : el('button', { class: 'btn btn-ghost btn-sm', disabled: busy, onclick: checkNow }, busy ? 'Revisando…' : 'Buscar actualización');
       app.fill(head, el('div', { class: 'tc-head-row' }, el('div', { class: 'tc-head-info' }, lines), el('div', { class: 'row tc-head-btns' }, btn)));
     }
 
-    const TABLE_ES = { DestinyInventoryItemDefinition: 'ítems', DestinyStatDefinition: 'stats', DestinySocketCategoryDefinition: 'categorías', DestinyDamageTypeDefinition: 'elementos', DestinyInventoryBucketDefinition: 'ranuras', DestinyStatGroupDefinition: 'grupos de stats', DestinyActivityDefinition: 'actividades', DestinyActivityModifierDefinition: 'modificadores', DestinyPlugSetDefinition: 'perks posibles', DestinyCollectibleDefinition: 'fuentes' };
+    const TABLE_ES = { DestinyInventoryItemDefinition: 'ítems', DestinyStatDefinition: 'stats', DestinySocketCategoryDefinition: 'categorías', DestinyDamageTypeDefinition: 'elementos', DestinyInventoryBucketDefinition: 'ranuras', DestinyStatGroupDefinition: 'grupos de stats', DestinyActivityDefinition: 'actividades', DestinyActivityModifierDefinition: 'modificadores', DestinyPlugSetDefinition: 'perks posibles', DestinyCollectibleDefinition: 'fuentes', DestinyEquipableItemSetDefinition: 'sets de armadura', DestinySandboxPerkDefinition: 'bonos de set' };
     function onLib(s) {
       if (s.step === 'end') { progress = null; drawHead(); return; }
       progress = s.step === 'check' ? 'Consultando la versión de la base de datos…'
@@ -108,6 +113,22 @@ App.register({
       };
       CAT.WEAPON_SLOTS.forEach((b) => CAT.weapons(defs, b).forEach((h) => add(index.weapons, h)));
       [0, 1, 2].forEach((c) => CAT.exotics(defs, c).forEach((h) => add(index.armor, h)));
+      // sets de armadura: uno por nombre, con las clases que lo tienen
+      const sets = new Map();
+      for (const c of [0, 1, 2]) {
+        for (const s of App.d2arm.sets(defs, c)) {
+          let e = sets.get(s.n);
+          if (!e) {
+            const perks = s.perks.map((pk) => pk.p).filter(Boolean);
+            const first = D(Object.values(s.slots)[0]);
+            e = { h: 'set:' + s.n, set: s, byCls: {}, d: { n: s.n, i: s.i || (first && first.i) || '', tier: 5, t: 'set' },
+              q: norm(s.n), qp: perks.map((p) => [p, norm([p.n, p.en || '', p.d, p.ed || ''].join(' '))]) };
+            sets.set(s.n, e);
+          }
+          e.byCls[c] = s;
+        }
+      }
+      index.sets = [...sets.values()];
     }
 
     function select(value, options, onchange, label) {
@@ -134,7 +155,9 @@ App.register({
       const out = [];
       for (const e of index[st.kind]) {
         const d = e.d;
-        if (st.kind === 'weapons') {
+        if (st.kind === 'sets') {
+          if (f.cls !== undefined && f.cls !== '' && !e.byCls[f.cls]) continue;
+        } else if (st.kind === 'weapons') {
           if (f.slot && String(d.b) !== String(f.slot)) continue;
           if (f.type && d.tn !== f.type) continue;
           if (f.dmg && String(d.dmg) !== String(f.dmg)) continue;
@@ -171,11 +194,12 @@ App.register({
         return;
       }
       if (!index) prepare();
+      if (st.kind === 'sets' && !index.sets.length) st.kind = 'weapons';
       const f = st.f;
-      const search = el('input', { type: 'search', class: 'tc-search', placeholder: st.kind === 'weapons' ? 'Nombre, tipo o perks (ej: frenzy incandescent)' : 'Nombre o perk', title: 'Buscá por nombre, tipo de arma o perks que pueden salir; varias palabras = tiene que cumplir todas', value: f.q || '', 'aria-label': 'Buscar en la biblioteca' });
+      const search = el('input', { type: 'search', class: 'tc-search', placeholder: st.kind === 'weapons' ? 'Nombre, tipo o perks (ej: frenzy incandescent)' : st.kind === 'sets' ? 'Nombre o bono (ej: grenade)' : 'Nombre o perk', title: 'Buscá por nombre, tipo de arma o perks que pueden salir; varias palabras = tiene que cumplir todas', value: f.q || '', 'aria-label': 'Buscar en la biblioteca' });
       let t = null;
       search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => setF('q', search.value.trim()), 180); });
-      const kinds = el('div', { class: 'row tc-kinds' }, [['weapons', 'Armas (' + index.weapons.length + ')'], ['armor', 'Exóticos de armadura (' + index.armor.length + ')']].map(([k, label]) =>
+      const kinds = el('div', { class: 'row tc-kinds' }, [['weapons', 'Armas (' + index.weapons.length + ')'], ['armor', 'Exóticos de armadura (' + index.armor.length + ')'], index.sets.length ? ['sets', 'Sets de armadura (' + index.sets.length + ')'] : null].filter(Boolean).map(([k, label]) =>
         el('button', { class: 'btn btn-sm' + (st.kind === k ? ' btn-primary' : ' btn-ghost'), 'aria-pressed': st.kind === k ? 'true' : 'false', onclick: () => { st.kind = k; saveSt(); shown = PAGE; open = null; drawBody(); } }, label)));
       let filters;
       if (st.kind === 'weapons') {
@@ -188,6 +212,8 @@ App.register({
           select(f.tier || '', [['', 'Rareza'], ['6', 'Exóticas'], ['5', 'Legendarias']], (v) => setF('tier', v), 'Rareza'),
           select(st.sort, [['name', 'Nombre'], ['type', 'Tipo'], ['tier', 'Rareza']], (v) => { st.sort = v; saveSt(); shown = PAGE; drawList(); }, 'Ordenar')
         ];
+      } else if (st.kind === 'sets') {
+        filters = [select(f.cls === undefined ? '' : f.cls, [['', 'Clase'], ...CAT.CLASS_ES.map((n, i) => [String(i), n])], (v) => setF('cls', v), 'Clase')];
       } else {
         filters = [
           select(f.cls === undefined ? '' : f.cls, [['', 'Clase'], ...CAT.CLASS_ES.map((n, i) => [String(i), n])], (v) => setF('cls', v), 'Clase'),
@@ -216,7 +242,40 @@ App.register({
       return p && p.n;
     }
 
+    function setRow(e, hit) {
+      const { d, set } = e;
+      const isOpen = open === e.h;
+      const classes = Object.keys(e.byCls).map((c) => CAT.CLASS_ES[c]).join(', ');
+      const third = hit.length ? 'Bono: ' + [...new Set(hit.map((p) => p.n))].join(', ') : set.perks.map((pk) => pk.count + ' piezas: ' + ((pk.p && pk.p.n) || '?')).join(' · ');
+      return el('div', { class: 'tc-item tier-5' + (isOpen ? ' open' : '') },
+        el('button', { class: 'tc-row', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { open = isOpen ? null : e.h; drawList(); } },
+          el('span', { class: 'tc-icon-wrap' }, UI.icon(d.i, 'tc-icon', d.n)),
+          el('span', { class: 'tc-main' },
+            el('span', { class: 'tc-name' }, el('span', null, d.n)),
+            el('span', { class: 'tc-sub' }, 'Set de armadura · ' + classes),
+            el('span', { class: 'tc-perks' + (hit.length ? ' tc-hit' : '') }, third))),
+        isOpen ? setDetail(e) : null);
+    }
+
+    function setDetail(e) {
+      const pref = st.f.cls !== undefined && st.f.cls !== '' && e.byCls[st.f.cls] ? Number(st.f.cls) : Number(Object.keys(e.byCls)[0]);
+      const s = e.byCls[pref];
+      const firstPiece = Object.values(s.slots)[0];
+      const src = firstPiece ? CAT.source(defs, firstPiece) : '';
+      return el('div', { class: 'tc-detail' },
+        el('div', { class: 'stat-label tc-cat-name' }, 'Bonos'),
+        el('ul', { class: 'tc-bonus' }, s.perks.map((pk) => el('li', null, el('strong', null, pk.count + ' piezas · ' + ((pk.p && pk.p.n) || '?')), pk.p && pk.p.d ? el('div', { class: 'small' }, pk.p.d) : null))),
+        el('div', { class: 'stat-label tc-cat-name' }, 'Piezas (' + CAT.CLASS_ES[pref] + ')'),
+        el('ul', { class: 'tc-set-pieces small' }, CAT.ARMOR_SLOTS.filter((b) => s.slots[b]).map((b) => el('li', null, ((defs.bucket[b] || {}).n || '') + ': ' + D(s.slots[b]).n))),
+        el('div', { class: 'tc-detail-foot row' },
+          src ? el('span', { class: 'muted small' }, 'Fuente: ' + src) : null,
+          el('button', { class: 'btn btn-sm btn-primary', onclick: () => {
+            if (App.d2mesa.useSet(store, defs, e.d.n, pref)) { st.tab = 'mesa'; saveSt(); drawBody(); app.toast(e.d.n + ' en la mesa de pruebas (' + CAT.CLASS_ES[pref] + ').', 'ok'); }
+          } }, '🧪 Usar en la mesa (4 piezas)')));
+    }
+
     function row(e, hit) {
+      if (e.set) return setRow(e, hit);
       const { d } = e;
       const weapon = d.t === 3;
       const dm = defs.dmg[d.dmg];

@@ -11,7 +11,7 @@
 
   const BASE = 'https://www.bungie.net';
   const PLATFORM = BASE + '/Platform';
-  const MANIFEST_SCHEMA = 4;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
+  const MANIFEST_SCHEMA = 5;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
   const SRC_API = ['bungie-api', 'API de Bungie'];
   const SRC_MANIFEST = ['bungie-manifest', 'Base de datos del juego (Bungie)'];
 
@@ -79,8 +79,11 @@
     if (defsMem) return defsMem;
     const m = await App.d2db.get('manifest').catch(() => null);
     if (m && m.schema === MANIFEST_SCHEMA && m.defs) defsMem = m;
+    else if (m && m.defs) staleLib = true;
     return defsMem;
   }
+  // hay una biblioteca guardada por una versión anterior de la herramienta (le faltan datos nuevos)
+  let staleLib = false;
 
   function runWorker(base, paths, pathsEn, onProgress, warnings) {
     return new Promise((resolve, reject) => {
@@ -136,7 +139,7 @@
       // una tabla opcional que desapareció (404) o cambió de formato también se avisa, aunque la descarga siga
       for (const w of warnings) {
         const e = bErr(w.message, { status: w.status });
-        const what = w.lang === 'en' ? 'nombres en inglés' : ({ DestinyActivityDefinition: 'mazmorras y raids', DestinyActivityModifierDefinition: 'modificadores de actividades', DestinyPlugSetDefinition: 'perks posibles de cada arma', DestinyCollectibleDefinition: 'de dónde sale cada ítem' })[w.table] || w.table;
+        const what = w.lang === 'en' ? 'nombres en inglés' : ({ DestinyActivityDefinition: 'mazmorras y raids', DestinyActivityModifierDefinition: 'modificadores de actividades', DestinyPlugSetDefinition: 'perks posibles de cada arma', DestinyCollectibleDefinition: 'de dónde sale cada ítem', DestinyEquipableItemSetDefinition: 'sets de armadura', DestinySandboxPerkDefinition: 'bonos de los sets de armadura' })[w.table] || w.table;
         reportFail(['bungie-manifest-extra', 'Base de datos del juego: ' + what + ' (Bungie)'], BASE + '/common/destiny2_content/json/', e, w.status ? 'fetch' : 'format');
       }
       App.emit('d2:lib', { step: 'save' });
@@ -158,6 +161,7 @@
     ensureDefs,
     checkUpdate,
     updating: () => updating,
+    stale: () => staleLib && !defsMem,
     img: (path) => (path ? (/^https?:/.test(path) ? path : BASE + path) : '')
   };
 })();

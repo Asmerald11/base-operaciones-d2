@@ -12,6 +12,12 @@
 // Plugs cosméticos o que no cambian nada del arma/armadura: se descartan
 const post = typeof postMessage === 'function' ? (m) => postMessage(m) : () => {};
 
+const PCH_ARCHETYPE = 778194869;   // PlugCategoryHashes.ArmorArchetypes
+const PCH_TUNING = 3481777685;      // PlugCategoryHashes.CoreGearSystemsArmorTieringPlugsTuningMods
+// perks de los bonos de set: se guardan solo los que usa algún set (la tabla de perks es enorme)
+const NEED_PERKS = new Set();
+const hashOf = (s) => { const m = /"hash":(\d+)/.exec(s); return m ? Number(m[1]) : 0; };
+
 const COSMETIC = /shader|skins|ornament|emote|transmat|ship|sparrow|spawnfx|projection|finisher|memento|tracker|mementos|hologram/i;
 
 function slimItem(d) {
@@ -29,8 +35,12 @@ function slimItem(d) {
       sg: (d.stats && d.stats.statGroupHash) || 0,
       sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []])
     };
-    // para usar ítems que no tenés: qué puede tener cada ranura (armas legendarias y exóticas, armaduras exóticas)
-    if ((t === 3 && tier >= 5) || (t === 2 && tier === 6)) {
+    // armadura 3.0 que forma parte de un set con bonos de 2 y 4 piezas
+    const set = d.equippingBlock && d.equippingBlock.equipableItemSetHash;
+    if (t === 2 && set) v.set = set;
+    if (t === 3 && d.equippingBlock && d.equippingBlock.ammoType) v.ammo = d.equippingBlock.ammoType;
+    // para armar en la mesa: qué puede tener cada ranura (armas legendarias y exóticas, armaduras exóticas y de sets)
+    if ((t === 3 && tier >= 5) || (t === 2 && (tier === 6 || set))) {
       v.so = socketPools(so);
       // stats base del arma (los valores que muestra el juego antes de perks y obra maestra)
       if (t === 3 && d.stats && d.stats.stats) {
@@ -55,10 +65,17 @@ function slimItem(d) {
   if (d.plug) {
     const pc = d.plug.plugCategoryIdentifier || '';
     if (COSMETIC.test(pc)) return null;
-    return {
+    const v = {
       n: p.name || '', i: p.icon || '', d: p.description || '', t, tn: d.itemTypeDisplayName || '', pc,
       inv: (d.investmentStats || []).filter((s) => s.value).map((s) => [s.statTypeHash, s.value, s.isConditionallyActive ? 1 : 0])
     };
+    // costo de energía de los mods de armadura
+    const ec = d.plug.energyCost && d.plug.energyCost.energyCost;
+    if (ec) v.ec = ec;
+    // arquetipo de armadura 3.0 (Gunner, Bulwark…) y mods de ajuste de stats
+    if (d.plug.plugCategoryHash === PCH_ARCHETYPE) v.ar = 1;
+    else if (d.plug.plugCategoryHash === PCH_TUNING) v.tun = 1;
+    return v;
   }
   return null;
 }
@@ -85,8 +102,21 @@ const SLIM = {
   // Conjuntos de perks que pueden salir en cada ranura (solo los que todavía pueden salir) y de dónde sale cada ítem
   DestinyPlugSetDefinition: { key: 'ps', optional: true, slim: (d) => ({ p: (d.reusablePlugItems || []).filter((x) => x.currentlyCanRoll !== false).map((x) => x.plugItemHash).filter(Boolean) }) },
   DestinyCollectibleDefinition: { key: 'col', optional: true, slim: (d) => (d.sourceString ? { s: d.sourceString } : null) },
-  DestinyActivityModifierDefinition: { key: 'mod', optional: true, slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '', i: (d.displayProperties || {}).icon || '' }) }
+  DestinyActivityModifierDefinition: { key: 'mod', optional: true, slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '', i: (d.displayProperties || {}).icon || '' }) },
+  // Sets de armadura: qué piezas lo forman y qué perk da con 2 y con 4 piezas
+  DestinyEquipableItemSetDefinition: { key: 'set', optional: true, slim: slimSet },
+  // Perks de los sets (después de leer los sets, para saber cuáles hacen falta)
+  DestinySandboxPerkDefinition: { key: 'perk', optional: true, want: (s) => NEED_PERKS.has(hashOf(s)),
+    slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '', i: (d.displayProperties || {}).icon || '' }) }
 };
+
+function slimSet(d) {
+  const p = d.displayProperties || {};
+  const pk = (d.setPerks || []).filter((x) => x.sandboxPerkHash).map((x) => [x.requiredSetCount || 0, x.sandboxPerkHash]);
+  if (!p.name || !pk.length) return null;
+  for (const x of pk) NEED_PERKS.add(x[1]);
+  return { n: p.name, i: p.icon || '', it: (d.setItems || []).filter(Boolean), pk };
+}
 
 function slimActivity(d) {
   const modes = d.activityModeTypes || [];
@@ -105,7 +135,9 @@ function slimActivity(d) {
    Sirve para reconocer cada pieza en la base de conocimiento sin depender de la traducción. */
 const EN = {
   DestinyInventoryItemDefinition: { key: 'item', want: SLIM.DestinyInventoryItemDefinition.want, desc: (v) => v.t !== 2 && v.t !== 3 },
-  DestinyActivityModifierDefinition: { key: 'mod', desc: () => true }
+  DestinyActivityModifierDefinition: { key: 'mod', desc: () => true },
+  DestinyEquipableItemSetDefinition: { key: 'set', desc: () => false },
+  DestinySandboxPerkDefinition: { key: 'perk', want: (s) => NEED_PERKS.has(hashOf(s)), desc: () => true }
 };
 
 /* Lector por pedazos de un JSON con forma { "hash": { … }, "hash": { … } }.
@@ -218,4 +250,4 @@ if (typeof self !== 'undefined') self.onmessage = async (ev) => {
 };
 
 // Para las pruebas: el mismo lector, accesible si se carga fuera de un worker
-if (typeof module !== 'undefined') module.exports = { makeScanner, slimItem, slimActivity, SLIM, EN };
+if (typeof module !== 'undefined') module.exports = { makeScanner, slimItem, slimActivity, slimSet, SLIM, EN, NEED_PERKS };

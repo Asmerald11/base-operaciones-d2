@@ -40,6 +40,18 @@
       const init = e[0] && defs.item[e[0]] && defs.item[e[0]].n ? e[0] : 0;
       return { p: init || opts[0] || 0, vis: true, on: true, opts };
     });
+    // subclases: los aspectos y fragmentos no se repiten, así que cada ranura arranca con una opción distinta
+    if (d.t === 16) {
+      for (const [, idxs] of d.sc || []) {
+        const used = new Set();
+        for (const i of idxs) {
+          const s = so[i];
+          if (!s) continue;
+          if (used.has(s.p)) { const alt = s.opts.find((h) => !used.has(h)); if (alt) s.p = alt; }
+          used.add(s.p);
+        }
+      }
+    }
     const it = { id: 'v:' + hash, h: +hash, virtual: true, loc: 'none', eq: false, bk: 0, pw: 0, dmg: d.dmg || 0, gt: 0, fl: 0, stats: {}, so };
     cache.set(key, it);
     return it;

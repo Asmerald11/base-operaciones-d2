@@ -1,7 +1,8 @@
 /* =========================================================
    Mesa de pruebas (pestaña de Theorycrafting): un papel en blanco con todo el juego
    Elegís clase, subclase con cualquier aspecto y fragmento, cualquier exótico de armadura y cualquier arma
-   con cualquier perk de los que pueden salir, y el objetivo: dónde (mazmorra o raid y dificultad, con sus
+   con cualquier perk de los que pueden salir, la armadura legendaria (sets con sus bonos, mods y un objetivo de stats
+   con el plan de piezas para llegar), y el objetivo: dónde (mazmorra o raid y dificultad, con sus
    campeones y modificadores posibles), qué rol y cuánto pesa cada cosa. El diagnóstico (evaluador.js), los
    números de la comunidad, las sugerencias y Optimizar se recalculan con cada cambio. No usa tu cuenta.
    ========================================================= */
@@ -20,7 +21,8 @@
   const ELEM = [['arc', /\barc\b|\barco\b/i, 'Arco'], ['solar', /\bsolar\b/i, 'Solar'], ['void', /\bvoid\b|vac[ií]o/i, 'Vacío'], ['stasis', /stasis|estasis/i, 'Estasis'], ['strand', /strand|cuerda/i, 'Cuerda']];
   const SUB_ELEM = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const blankObj = () => ({ ctx: '', varH: '', rol: 'jefe', k: Object.assign({}, ROLES[0][2]) });
-  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], obj: blankObj() });
+  const blankArm = () => ({ set: {}, mods: {}, goal: {} });
+  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], arm: blankArm(), obj: blankObj() });
 
   /* ---------- Actividades: contexto, campeones y modificadores ---------- */
   function modText(m) { return [m.en, m.ed, m.n, m.d].filter(Boolean).join(' '); }
@@ -108,9 +110,26 @@
       st.w = st.w || [null, null, null];
       st.w[k] = { id: 'v:' + hash, sel: {} };
     } else if (d.t === 2) {
-      if (d.cls !== st.cls) { st.cls = d.cls; st.sub = null; }
+      if (d.cls !== st.cls) { st.cls = d.cls; st.sub = null; st.arm = blankArm(); }
       st.exo = 'v:' + hash;
     } else return false;
+    store.set('mesa', st);
+    return true;
+  }
+
+  /** "Usar en la mesa" de un set: 4 piezas del set en las ranuras libres (o 5 si no hay exótico) */
+  function useSet(store, defs, name, clsPref) {
+    const A = App.d2arm;
+    const st = Object.assign(blank(), store.get('mesa', null) || {});
+    if (st.v !== 2) Object.assign(st, blank());
+    st.arm = Object.assign(blankArm(), st.arm || {});
+    let cls = clsPref !== undefined ? clsPref : st.cls;
+    let set = A.sets(defs, cls).find((x) => x.n === name);
+    if (!set) { cls = [0, 1, 2].find((c) => A.sets(defs, c).some((x) => x.n === name)); if (cls === undefined) return false; set = A.sets(defs, cls).find((x) => x.n === name); }
+    if (cls !== st.cls) { st.cls = cls; st.sub = null; st.exo = null; st.arm = blankArm(); }
+    const exo = st.exo && defs.item[st.exo.slice(2)];
+    const free = App.d2cat.ARMOR_SLOTS.filter((b) => !(exo && exo.b === b) && set.slots[b]);
+    free.slice(0, 4).forEach((b) => { st.arm.set[b] = set.h; });
     store.set('mesa', st);
     return true;
   }
@@ -128,6 +147,8 @@
     const saved = store.get('mesa', null);
     const st = saved && saved.v === 2 ? Object.assign(blank(), saved) : blank();
     if (!st.obj) st.obj = blankObj();
+    st.arm = Object.assign(blankArm(), st.arm || {});
+    const A = App.d2arm;
     let builds = store.get('builds', []);
     const expanded = new Set();        // ranuras con la lista de opciones abierta
     const pickerOpen = new Set();      // ranuras de arma con el buscador abierto
@@ -262,6 +283,7 @@
         st.cls = Number(v);
         if (st.sub && (!getItem(st.sub.id) || D(getItem(st.sub.id).h).cls !== st.cls)) st.sub = null;
         if (st.exo && (!getItem(st.exo) || D(getItem(st.exo).h).cls !== st.cls)) st.exo = null;
+        st.arm = Object.assign(blankArm(), { goal: st.arm.goal });   // los sets y mods son de cada clase
         save(); draw();
       }, 'Clase'), null, 'ms-sec-inline'));
       parts.push(section('Subclase',
@@ -270,6 +292,8 @@
       parts.push(section('Exótico de armadura',
         select(st.exo || '', [['', exos.length ? '— sin exótico —' : 'No hay exóticos en la biblioteca'], ...exos.map((h) => ['v:' + h, D(h).n + ' · ' + ((defs.bucket[D(h).b] || {}).n || '')])], (v) => { st.exo = v || null; save(); draw(); }, 'Exótico de armadura'),
         exoItem ? [itemHead(exoItem), el('div', { class: 'tc-sockets' }, sockets({ sel: {} }, exoItem, { readonly: true }))] : null));
+      parts.push(armorSection(exoItem));
+      parts.push(statSection());
       CAT.WEAPON_SLOTS.forEach((b, k) => {
         const slot = st.w && st.w[k];
         const item = slot && getItem(slot.id);
@@ -284,6 +308,149 @@
       });
       app.fill(left, parts);
     }
+    /* ---- armadura legendaria: set de cada pieza, mods con su energía y bonos activos ---- */
+    const exoBucket = () => { const it = getItem(st.exo); return it ? D(it.h).b : 0; };
+    function modChip(h, opts) {
+      const p = D(h);
+      if (!p) return null;
+      return UI.chip(defs, p, Object.assign({ note: 'Costo de energía: ' + (p.ec || 0) }, opts || {}));
+    }
+    function armorSection(exoItem) {
+      const exoB = exoItem ? D(exoItem.h).b : 0;
+      const hasSets = Object.keys(defs.set || {}).length > 0;
+      const rows = CAT.ARMOR_SLOTS.map((b) => {
+        const bn = (defs.bucket[b] || {}).n || A.slotEs(defs, b);
+        const head = exoB === b
+          ? el('span', { class: 'tag ms-arm-exo' }, 'Exótico: ' + D(exoItem.h).n)
+          : select(st.arm.set[b] || '', [['', hasSets ? '— sin set —' : 'Sin sets en la biblioteca'], ...A.setsFor(defs, st.cls, b).map((x) => [x.h, x.n])], (v) => { if (v) st.arm.set[b] = Number(v); else delete st.arm.set[b]; save(); draw(); }, 'Set de ' + bn);
+        const sel = st.arm.mods[b] = st.arm.mods[b] || {};
+        const socks = A.modSockets(defs, st.cls, b);
+        const used = A.energyOf(defs, Object.values(sel));
+        const lines = socks.map((sk) => {
+          const cur = sel[sk.i];
+          const rest = used - ((D(cur) || {}).ec || 0);
+          const key = 'mod:' + b + ':' + sk.i;
+          const open = expanded.has(key);
+          const set = (h) => () => { if (h) sel[sk.i] = h; else delete sel[sk.i]; expanded.delete(key); save(); draw(); };
+          const row = [el('span', { class: 'stat-label ms-mod-kind' }, sk.general ? 'Stat' : 'Mod'),
+            cur && D(cur) ? modChip(cur, { active: true }) : el('span', { class: 'muted small ms-mod-empty' }, 'vacía')];
+          row.push(el('button', { type: 'button', class: 'btn btn-ghost btn-sm ms-more', 'aria-expanded': open ? 'true' : 'false', 'aria-label': (open ? 'Cerrar' : 'Elegir') + ' mod de ' + bn, onclick: () => { if (open) expanded.delete(key); else expanded.add(key); drawBuild(); } }, open ? 'Cerrar' : cur ? 'Cambiar' : 'Elegir (' + sk.opts.length + ')'));
+          if (cur) row.push(el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Sacar el mod', onclick: set(null) }, '✕'));
+          if (open) row.push(el('div', { class: 'ms-mod-opts' }, sk.opts.filter((h) => h !== cur).map((h) => modChip(h, { onclick: set(h), disabled: rest + ((D(h) || {}).ec || 0) > A.ENERGY }))));
+          return el('div', { class: 'tc-socket ms-mod' }, row);
+        });
+        return el('div', { class: 'ms-arm-piece' },
+          el('div', { class: 'ms-arm-head' }, el('strong', null, bn), head,
+            socks.length ? el('span', { class: 'small ms-energy' + (used > A.ENERGY ? ' over' : ''), title: 'Energía de mods usada / disponible (pieza tier 5)' }, '⚡ ' + used + '/' + A.ENERGY) : null),
+          socks.length ? lines : el('p', { class: 'muted small' }, 'Sin ranuras de mods en la biblioteca.'));
+      });
+      const active = A.activeSets(defs, st.cls, armSets());
+      const bonus = active.length ? el('div', { class: 'ms-bonus' }, el('div', { class: 'stat-label' }, 'Bonos de set'),
+        el('ul', { class: 'ms-bonus-list' }, active.map((a) => el('li', null,
+          el('strong', null, a.set.n + ' · ' + a.count + (a.count === 1 ? ' pieza' : ' piezas')),
+          el('ul', null, a.set.perks.map((pk) => el('li', { class: pk.count <= a.count ? 'on' : 'off' },
+            el('span', { 'aria-hidden': 'true' }, pk.count <= a.count ? '✔ ' : '○ '),
+            pk.count + ' piezas: ', el('strong', null, (pk.p && pk.p.n) || '?'), pk.p && pk.p.d ? ' — ' + pk.p.d : ''))))))) : null;
+      return section('Armadura', null, [
+        el('p', { class: 'muted small' }, hasSets ? 'Elegí el set de cada pieza (2 y 4 piezas del mismo set activan sus bonos) y los mods. Las armaduras 3.0 tier 5 tienen 11 de energía.' : 'La biblioteca no trae los sets de armadura: volvé a bajarla.'),
+        el('div', { class: 'ms-arm' }, rows), bonus]);
+    }
+    // sets elegidos sin contar la ranura que ocupa el exótico
+    function armSets() {
+      const out = Object.assign({}, st.arm.set);
+      delete out[exoBucket()];
+      return out;
+    }
+
+    /* ---- objetivo de stats: a qué querés llegar y qué piezas, mods y ajustes te dejan ahí ---- */
+    const planCache = new Map();
+    let planToken = 0;
+    function statSection() {
+      const goal = st.arm.goal;
+      const inputs = A.STATS.map((h) => el('label', { class: 'ms-goal' },
+        el('span', { class: 'stat-label', title: (defs.stat[h] || {}).d || '' }, A.statName(defs, h)),
+        el('input', { type: 'number', min: 0, max: 200, step: 5, inputmode: 'numeric', value: goal[h] || '', placeholder: '—', 'aria-label': 'Objetivo de ' + A.statName(defs, h),
+          onchange: (ev) => { const v = Math.max(0, Math.min(200, Math.round(Number(ev.target.value) || 0))); if (v) goal[h] = v; else delete goal[h]; save(); drawPlan(); } })));
+      const out = el('div', { class: 'ms-plan' });
+      planBox = out;
+      setTimeout(drawPlan, 0);
+      return section('Objetivo de stats', null, [
+        el('p', { class: 'muted small' }, 'Poné a cuánto querés llegar en cada stat (máximo 200; pasar 100 da bonus extra). Te digo qué arquetipo buscar en cada pieza y qué mods y ajustes completan.'),
+        el('div', { class: 'ms-goals' }, inputs), out]);
+    }
+    let planBox = null;
+    function planInput() {
+      const sub = st.sub && getItem(st.sub.id);
+      const fragHashes = sub ? sub.so.map((s, i) => (st.sub.sel[i] !== undefined ? st.sub.sel[i] : s.p)) : [];
+      const buckets = CAT.ARMOR_SLOTS;
+      const free = buckets.map((b) => {
+        const gen = A.modSockets(defs, st.cls, b).filter((sk) => sk.general).map((sk) => String(sk.i));
+        return A.ENERGY - A.energyOf(defs, Object.entries(st.arm.mods[b] || {}).filter(([i]) => !gen.includes(i)).map(([, h]) => h));
+      });
+      return { targets: Object.assign({}, st.arm.goal), fixed: A.fixedStats(defs, fragHashes), free, mods: A.statMods(defs, st.cls), buckets };
+    }
+    function drawPlan() {
+      if (!planBox) return;
+      const box = planBox;
+      const my = ++planToken;
+      const input = planInput();
+      if (!Object.keys(input.targets).length) { app.fill(box, el('p', { class: 'muted small' }, 'Sin objetivo de stats todavía.')); return; }
+      const key = JSON.stringify(input);
+      const done = (res) => { if (my === planToken && box.isConnected) app.fill(box, planView(res, input)); };
+      if (planCache.has(key)) { done(planCache.get(key)); return; }
+      app.fill(box, el('p', { class: 'muted small' }, 'Calculando…'));
+      setTimeout(() => {
+        if (my !== planToken) return;
+        const res = A.plan(defs, input);
+        planCache.set(key, res);
+        done(res);
+      }, 30);
+    }
+    function planView(res, input) {
+      const SN = (h) => A.statName(defs, h);
+      const fixedTxt = Object.entries(input.fixed).filter(([, v]) => v).map(([h, v]) => (v > 0 ? '+' : '') + v + ' ' + SN(Number(h)));
+      const table = el('table', { class: 'ms-plan-t' },
+        el('thead', null, el('tr', null, ['Pieza', 'Arquetipo', '3.er stat', 'Mod de stat', 'Ajuste'].map((t) => el('th', null, t)))),
+        el('tbody', null, res.rows.map((r) => el('tr', null,
+          el('td', null, (defs.bucket[r.bucket] || {}).n || A.slotEs(defs, r.bucket)),
+          el('td', null, el('strong', null, r.a.n), el('span', { class: 'muted small' }, ' (' + SN(r.a.p) + ' / ' + SN(r.a.s) + ')')),
+          el('td', null, input.targets[r.t] ? SN(r.t) : el('span', { class: 'muted', title: 'Este stat no tiene objetivo: sirve cualquier tercer stat (en los totales se cuenta ' + SN(r.t) + ')' }, 'cualquiera')),
+          el('td', null, r.mod ? '+' + r.mod.val + ' ' + SN(r.mod.stat) : '—'),
+          el('td', null, r.tune ? '+5 ' + SN(r.tune.up) + ' / −5 ' + SN(r.tune.down) : '—')))));
+      const bars = el('div', { class: 'tc-stats ms-plan-bars' }, A.STATS.map((h) => {
+        const v = res.totals[h], tg = input.targets[h] || 0;
+        return el('div', { class: 'tc-stat ms-plan-stat' + (tg && v < tg ? ' short' : tg ? ' ok' : '') },
+          el('span', { class: 'stat-label' }, SN(h)),
+          el('span', { class: 'tc-bar' }, el('span', { class: 'tc-bar-fill', style: { width: Math.max(0, Math.min(100, (v / A.MAX) * 100)) + '%' } }),
+            tg ? el('span', { class: 'ms-plan-mark', style: { left: Math.min(100, (tg / A.MAX) * 100) + '%' }, title: 'Objetivo ' + tg }) : null),
+          el('span', { class: 'tc-stat-v' }, String(v) + (tg ? (v >= tg ? ' ✔' : ' (faltan ' + (tg - v) + ')') : '')));
+      }));
+      const applied = res.rows.every((r) => {
+        const sk = A.modSockets(defs, st.cls, r.bucket).find((x) => x.general);
+        if (!sk) return true;
+        const cur = (st.arm.mods[r.bucket] || {})[sk.i];
+        return r.mod ? cur === r.mod.h : !cur || !A.statOf(D(cur));
+      });
+      const hasMods = res.rows.some((r) => r.mod);
+      return [
+        el('p', { class: 'small ' + (res.ok ? 'ms-plan-ok' : 'tc-error') }, res.ok ? '✔ Se llega a todos los objetivos.' : '✖ No se llega: faltan ' + Object.entries(res.short).map(([h, v]) => v + ' de ' + SN(Number(h))).join(', ') + '. Bajá algún objetivo o liberá energía para mods de stat.'),
+        table, bars,
+        el('p', { class: 'muted small' }, 'Supone 5 piezas tier 5 con obra maestra (30/25/20 y 5 en el resto). El arquetipo puede ir en cualquier pieza; el mod de stat va donde queda energía. El ajuste (+5/−5) depende del stat ajustado de cada pieza. Los stats sin objetivo dependen del tercer stat que te toque.' + (fixedTxt.length ? ' Incluye lo que suman los fragmentos: ' + fixedTxt.join(', ') + '.' : '')),
+        hasMods || !applied ? el('div', { class: 'row' }, el('button', { class: 'btn btn-sm' + (applied ? ' btn-ghost' : ' btn-primary'), disabled: applied, onclick: () => applyStatMods(res) }, applied ? '✔ Mods de stat puestos' : 'Poner estos mods de stat en la armadura')) : null
+      ];
+    }
+    function applyStatMods(res) {
+      for (const r of res.rows) {
+        const sk = A.modSockets(defs, st.cls, r.bucket).find((x) => x.general);
+        if (!sk) continue;
+        const sel = st.arm.mods[r.bucket] = st.arm.mods[r.bucket] || {};
+        if (r.mod) sel[sk.i] = r.mod.h;
+        else if (sel[sk.i] && A.statOf(D(sel[sk.i]))) delete sel[sk.i];
+      }
+      save(); draw();
+      app.toast('Mods de stat puestos.', 'ok');
+    }
+
     /* ---- objetivo y resumen ---- */
     function currentAct() {
       const g = actGroups.find((x) => x.id === st.obj.ctx);
@@ -341,6 +508,8 @@
       add(st.sub, st.sub && getItem(st.sub.id));
       add(st.exo ? { sel: {} } : null, getItem(st.exo));
       (st.w || []).forEach((w) => add(w, w && getItem(w.id)));
+      for (const a of A.activeSets(defs, st.cls, armSets())) for (const pk of a.active) list.push(pk.p);
+      for (const sel of Object.values(st.arm.mods || {})) for (const h of Object.values(sel || {})) { const p = D(h); if (p && p.n && !A.isEmptyPlug(p) && !A.statOf(p)) list.push(p); }
       return list;
     }
 
@@ -454,6 +623,9 @@
         if (s && s.p === sg.h) delete st.sub.sel[sg.i]; else st.sub.sel[sg.i] = sg.h;
       } else if (sg.type === 'exo') st.exo = sg.id;
       else if (sg.type === 'weapon') { st.w = st.w || [null, null, null]; st.w[sg.k] = { id: sg.id, sel: Object.assign({}, sg.sel) }; }
+      else if (sg.type === 'set') st.arm.set[sg.b] = sg.h;
+      else if (sg.type === 'sets') Object.assign(st.arm.set, sg.map);
+      else if (sg.type === 'mod') st.arm.mods[sg.b] = Object.assign({}, st.arm.mods[sg.b] || {}, { [sg.i]: sg.h });
     }
 
     /* ---- entradas del diagnóstico y de la búsqueda ---- */
@@ -462,7 +634,8 @@
       const sub = st.sub && getItem(st.sub.id);
       return {
         defs,
-        build: { sub: sub ? { item: sub, sel: Object.assign({}, st.sub.sel || {}) } : null, exo: getItem(st.exo) ? { item: getItem(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
+        build: { sub: sub ? { item: sub, sel: Object.assign({}, st.sub.sel || {}) } : null, exo: getItem(st.exo) ? { item: getItem(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref),
+          arm: { cls: st.cls, exoBucket: exoBucket(), set: armSets(), mods: Object.fromEntries(Object.entries(st.arm.mods || {}).map(([b, x]) => [b, Object.assign({}, x)])) } },
         obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
         nums: (App.d2comp.cached() || {}).perks || null
       };
@@ -474,6 +647,8 @@
       input.exoCands = CAT.exotics(defs, st.cls).map((h) => CAT.virtual(defs, h));
       input.candidates = CAT.WEAPON_SLOTS.map((b) => CAT.weapons(defs, b).map((h) => CAT.virtual(defs, h)));
       // en cada arma solo se prueban los perks que el diagnóstico sabe evaluar: los demás no cambian el puntaje
+      // mods de armadura: solo los que piden un arma, elemento o munición, o que hacen algo que el diagnóstico reconoce
+      input.armUseful = (h) => { const p = D(h); if (!p) return false; const r = App.d2eval.armInfo(p), pr = App.d2eval.profile(p); return !!(r.eff.length || r.types.length || r.elem || r.ammo || pr.known || pr.mentions.length || pr.grantsRadiant || pr.appliesWeaken); };
       input.useful = (h) => { const p = D(h); if (!p) return false; const pr = App.d2eval.profile(p); return pr.known || pr.detected || !!(input.nums && p.en && input.nums[norm(p.en)]); };
       return input;
     }
@@ -487,7 +662,7 @@
       const cur = currentAct();
       if (btn) { btn.disabled = true; btn.textContent = 'Optimizando…'; }
       const record = (sg) => { applyToState(sg); steps.push({ text: sg.text, gain: sg.gain }); };
-      // primero los cambios baratos (perks, aspectos y fragmentos, exótico); cuando no queda ninguno, se busca un arma
+      // primero los cambios baratos (perks, aspectos y fragmentos, exótico, sets y mods); cuando no queda ninguno, se busca un arma
       // mejor en el inventario (o en todo el juego) y se vuelve a empezar. Hasta 4 búsquedas grandes.
       let deepRuns = 0;
       for (let n = 0; n < 14; n++) {
@@ -554,5 +729,5 @@
     return () => { offComp(); sugToken++; optRun++; };
   }
 
-  App.d2mesa = { render, readMods, groups, migrate, use };
+  App.d2mesa = { render, readMods, groups, migrate, use, useSet };
 })();
