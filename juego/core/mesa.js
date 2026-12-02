@@ -497,11 +497,11 @@
       const table = el('table', { class: 'ms-plan-t' },
         el('thead', null, el('tr', null, ['Pieza', 'Arquetipo', '3.er stat', 'Mod de stat', 'Ajuste'].map((t) => el('th', null, t)))),
         el('tbody', null, res.rows.map((r) => el('tr', null,
-          el('td', null, (defs.bucket[r.bucket] || {}).n || A.slotEs(defs, r.bucket)),
-          el('td', null, el('strong', null, r.a.n), el('span', { class: 'muted small' }, ' (' + SN(r.a.p) + ' / ' + SN(r.a.s) + ')')),
-          el('td', null, input.targets[r.t] ? SN(r.t) : el('span', { class: 'muted', title: 'Este stat no tiene objetivo: sirve cualquier tercer stat (en los totales se cuenta ' + SN(r.t) + ')' }, 'cualquiera')),
-          el('td', null, r.mod ? '+' + r.mod.val + ' ' + SN(r.mod.stat) : '—'),
-          el('td', null, r.tune ? '+5 ' + SN(r.tune.up) + ' / −5 ' + SN(r.tune.down) : '—')))));
+          el('td', { 'data-l': 'Pieza' }, (defs.bucket[r.bucket] || {}).n || A.slotEs(defs, r.bucket)),
+          el('td', { 'data-l': 'Arquetipo' }, el('strong', null, r.a.n), el('span', { class: 'muted small' }, ' (' + SN(r.a.p) + ' / ' + SN(r.a.s) + ')')),
+          el('td', { 'data-l': '3.er stat' }, input.targets[r.t] ? SN(r.t) : el('span', { class: 'muted', title: 'Este stat no tiene objetivo: sirve cualquier tercer stat (en los totales se cuenta ' + SN(r.t) + ')' }, 'cualquiera')),
+          el('td', { 'data-l': 'Mod de stat' }, r.mod ? '+' + r.mod.val + ' ' + SN(r.mod.stat) : '—'),
+          el('td', { 'data-l': 'Ajuste' }, r.tune ? '+5 ' + SN(r.tune.up) + ' / −5 ' + SN(r.tune.down) : '—')))));
       const bars = el('div', { class: 'tc-stats ms-plan-bars' }, A.STATS.map((h) => {
         const v = res.totals[h], tg = input.targets[h] || 0;
         return el('div', { class: 'tc-stat ms-plan-stat' + (tg && v < tg ? ' short' : tg ? ' ok' : '') },

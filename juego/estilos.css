@@ -199,7 +199,16 @@
 .tc-bonus { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 6px; }
 .tc-set-pieces { margin: 4px 0 10px; padding-left: 18px; }
 @media (max-width: 560px) {
-  .ms-plan-t { display: block; overflow-x: auto; }
+  /* el plan de stats en tarjetas: una por pieza, cada dato con su nombre */
+  .ms-plan-t, .ms-plan-t tbody, .ms-plan-t tr, .ms-plan-t td { display: block; }
+  .ms-plan-t thead { display: none; }
+  .ms-plan-t tr { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+  .ms-plan-t td { border: 0; padding: 2px 0; display: flex; gap: 8px; }
+  .ms-plan-t td::before { content: attr(data-l); color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; min-width: 7.5em; padding-top: 2px; }
+  .ms-plan-t td:first-child { font-weight: 700; }
+  .ms-plan-t td:first-child::before { display: none; }
+  .ms-alt-head { flex-wrap: wrap; }
+  .ms-alt-head > .btn, .ms-alt-head > .tag { flex-basis: 100%; text-align: center; }
   .ms-arm-head > strong { min-width: 0; flex-basis: 100%; }
 }
 
@@ -219,3 +228,10 @@
 .ms-alt.on { border-color: var(--accent); }
 .ms-alt-head { display: flex; align-items: center; gap: 10px; }
 .ms-alt-head .tc-main { flex: 1; min-width: 0; }
+
+/* ---------- Pantallas táctiles: perks y botones chicos más fáciles de tocar ---------- */
+@media (pointer: coarse) {
+  button.tc-chip { min-height: 36px; padding-top: 5px; padding-bottom: 5px; }
+  .tc-socket { gap: 8px; }
+  .btn-sm { min-height: 36px; }
+}

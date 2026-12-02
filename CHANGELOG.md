@@ -4,6 +4,12 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.10 — 02/12/2026
+- **Theorycrafting en el celular, revisado de punta a punta.** Se revisaron a 360, 390 y 768 px de ancho las cuatro secciones de la biblioteca (con el detalle abierto) y la mesa completa: armadura, objetivo de stats, artefacto, arma objetivo con sus alternativas y una lista de mods abierta. En ninguna hay desborde horizontal.
+- **Plan de stats en el celular:** la tabla de 5 columnas se cortaba y la de Ajuste quedaba escondida. Ahora cada pieza es una tarjeta con sus datos uno debajo del otro (arquetipo, tercer stat, mod de stat y ajuste).
+- **Alternativas en el celular:** el botón "Probar en la mesa" apretaba el nombre y los perks. Ahora va abajo, a lo ancho.
+- **Pantallas táctiles:** los perks, mods y botones chicos pasan a tener al menos 36 px de alto (antes 28), con un poco más de espacio entre perks, para no tocar el de al lado.
+
 ## 0.3.9 — 02/12/2026
 - **Arma objetivo y alternativas mientras la farmeás.** Cada arma de la mesa tiene un botón **🎯 Objetivo**: marca esa arma, con los perks elegidos, como la que estás buscando. Debajo aparece **"⏳ Mientras conseguís…"** con las 2 armas distintas que mejor rinden en esta build para esa ranura. De cada una muestra:
   - el mejor roll que puede tener;
