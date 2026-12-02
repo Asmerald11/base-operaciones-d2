@@ -29,7 +29,26 @@
     };
   }
 
+  // Qué tipo de pieza es (rasgo, marco intrínseco, pieza de stats): tampoco cambia
+  const kindCache = new WeakMap();
+  function kindOf(p) {
+    let k = kindCache.get(p);
+    if (!k) {
+      const pc = p.pc || '';
+      k = { trait: TRAIT_PC.test(pc), intr: /intrinsics/i.test(pc), stat: STAT_PC.test(pc) };
+      kindCache.set(p, k);
+    }
+    return k;
+  }
+
+  // El perfil de una pieza no cambia: se calcula una vez por pieza (las búsquedas en su descripción son lo más caro)
+  const profCache = new WeakMap();
   function profile(p) {
+    let pr = profCache.get(p);
+    if (!pr) { pr = computeProfile(p); profCache.set(p, pr); }
+    return pr;
+  }
+  function computeProfile(p) {
     const KB = App.d2kb;
     const known = p.en ? KB.perks[KB.norm(p.en)] : null;
     const d = detect(p.ed);
@@ -67,7 +86,7 @@
         const h = sel[i] !== undefined ? sel[i] : s.p;
         const p = D(h);
         if (!p || !p.n || p.t === 2 || p.t === 3) return;
-        out.push({ slot: slotKey, slotEs, idx: i, h, orig: s.p, p, prof: profile(p), item, def: d });
+        out.push({ slot: slotKey, slotEs, idx: i, h, orig: s.p, p, prof: profile(p), kind: kindOf(p), item, def: d });
       });
     };
     plugsOf('sub', 'subclase', build.sub);
@@ -97,7 +116,9 @@
     const list = (arr) => { const u = [...new Set(arr)]; return u.length <= 1 ? (u[0] || '') : u.slice(0, -1).join(', ') + ' y ' + u[u.length - 1]; };
     const uniq = (arr) => arr.filter((x, i) => arr.findIndex((y) => y.h === x.h && y.slot === x.slot) === i);
     const weapons = (build.w || []).map((w, i) => (w && w.item && defs.item[w.item.h] ? { i, item: w.item, def: defs.item[w.item.h], es: SLOT_ES[i] } : null));
-    const wPieces = (i) => ps.filter((x) => x.slot === 'w' + i && TRAIT_PC.test(x.p.pc || '') && !/intrinsics/i.test(x.p.pc || ''));
+    // rasgos de cada arma (sin el marco intrínseco), calculados una vez por evaluación
+    const wTraits = [0, 1, 2].map((i) => ps.filter((x) => x.slot === 'w' + i && x.kind.trait && !x.kind.intr));
+    const wPieces = (i) => wTraits[i];
     const subPieces = ps.filter((x) => x.slot === 'sub');
     const subDef = build.sub && build.sub.item && defs.item[build.sub.item.h];
     const SUB_EL = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
@@ -260,7 +281,7 @@
     for (const w of weapons) {
       if (!w) continue;
       // el marco intrínseco (Marco ligero, etc.) es el arquetipo del arma, no un perk a evaluar
-      for (const x of uniq(ps.filter((y) => y.slot === 'w' + w.i && TRAIT_PC.test(y.p.pc || '') && !/intrinsics/i.test(y.p.pc || '') && !STAT_PC.test(y.p.pc || '')))) {
+      for (const x of uniq(ps.filter((y) => y.slot === 'w' + w.i && y.kind.trait && !y.kind.intr && !y.kind.stat))) {
         if (!x.prof.known && !x.prof.detected) unknown.push(x.p.n + ' (' + w.es + ')');
       }
     }
@@ -319,7 +340,9 @@
       if (!s.vis) return;
       const cur = ref.sel[i] !== undefined ? ref.sel[i] : s.p;
       const p = defs.item[cur];
-      if (!p || !TRAIT_PC.test(p.pc || '') || /intrinsics/i.test(p.pc || '')) return;
+      if (!p) return;
+      const kd = kindOf(p);
+      if (!kd.trait || kd.intr) return;
       const opts = [...new Set([cur, s.p, ...s.opts])].filter((h) => defs.item[h] && defs.item[h].n);
       if (opts.length > 1) out.push({ i, opts, orig: s.p });
     });
@@ -434,24 +457,46 @@
           const [k, it] = jobs.shift();
           done++;
           if (build.w[k] && build.w[k].item && build.w[k].item.id === it.id) continue;
-          // el arma tal como está y, además, el mejor cambio de un perk
           const b2 = cloneBuild(build);
           b2.w[k] = { item: it, sel: {} };
           let bestR = run({ defs, build: b2, obj, nums }), bestSel = {};
-          for (const s of weaponSockets(defs, b2.w[k])) {
-            for (const h of s.opts.slice(1)) {
-              const b3 = cloneBuild(b2);
-              b3.w[k].sel[s.i] = h;
-              const r = run({ defs, build: b3, obj, nums });
-              if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); }
+          if (!it.virtual) {
+            // un arma tuya: tal como está y, además, el mejor cambio de un perk (solo las opciones de tu roll)
+            for (const s of weaponSockets(defs, b2.w[k])) {
+              for (const h of s.opts.slice(1)) {
+                const b3 = cloneBuild(b2);
+                b3.w[k].sel[s.i] = h;
+                const r = run({ defs, build: b3, obj, nums });
+                if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); }
+              }
+            }
+          } else {
+            // un arma que no tenés: el mejor perk de cada columna entre los que pueden salir, ranura por ranura (dos vueltas)
+            const useful = input.useful || (() => true);
+            for (let pass = 0; pass < 2; pass++) {
+              let improved = false;
+              for (const s of weaponSockets(defs, { item: it, sel: bestSel })) {
+                for (const h of s.opts) {
+                  if (h === (bestSel[s.i] !== undefined ? bestSel[s.i] : it.so[s.i].p) || !useful(h)) continue;
+                  const b3 = cloneBuild(b2);
+                  b3.w[k].sel = Object.assign({}, bestSel, { [s.i]: h });
+                  const r = run({ defs, build: b3, obj, nums });
+                  if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); improved = true; }
+                }
+              }
+              if (!improved) break;
             }
           }
           const gain = Math.round((bestR.score - base.score) * 10) / 10;
           if (gain >= MIN_GAIN && (!best[k] || gain > best[k].gain)) {
             const N = (h) => (defs.item[h] || {}).n || '?';
-            const perks = Object.values(bestSel).map(N);
-            best[k] = Object.assign({ type: 'weapon', k, id: it.id, sel: bestSel, gain, score: bestR.score,
-              text: 'Usá ' + N(it.h) + ' como ' + SLOT_ES[k] + (build.w[k] && build.w[k].item ? ' en lugar de ' + N(build.w[k].item.h) : '') + (perks.length ? ', con ' + perks.join(' y ') : '') + '.' }, diff(base, bestR));
+            // de un arma tuya se nombran los perks que cambiás; de una que no tenés, los rasgos del roll a buscar
+            const perks = it.virtual
+              ? weaponSockets(defs, { item: it, sel: bestSel }).map((s) => N(bestSel[s.i] !== undefined ? bestSel[s.i] : it.so[s.i].p))
+              : Object.values(bestSel).map(N);
+            const list = perks.length <= 1 ? perks.join('') : perks.slice(0, -1).join(', ') + ' y ' + perks[perks.length - 1];
+            best[k] = Object.assign({ type: 'weapon', k, id: it.id, virtual: !!it.virtual, sel: bestSel, gain, score: bestR.score,
+              text: (it.virtual ? 'Conseguí ' : 'Usá ') + N(it.h) + ' como ' + SLOT_ES[k] + (build.w[k] && build.w[k].item ? ' en lugar de ' + N(build.w[k].item.h) : '') + (list ? ', con ' + list : '') + '.' }, diff(base, bestR));
           }
         }
         if (onProgress) onProgress(done, total);

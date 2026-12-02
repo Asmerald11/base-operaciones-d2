@@ -108,7 +108,7 @@ App.register({
     }
 
     const STEP_ES = { cuenta: 'Leyendo tu cuenta…', manifest: 'Revisando la base de datos del juego…', inventario: 'Leyendo tu inventario…', guardando: 'Guardando la copia…' };
-    const TABLE_ES = { DestinyInventoryItemDefinition: 'ítems', DestinyStatDefinition: 'stats', DestinySocketCategoryDefinition: 'categorías', DestinyDamageTypeDefinition: 'elementos', DestinyInventoryBucketDefinition: 'ranuras', DestinyStatGroupDefinition: 'grupos de stats' };
+    const TABLE_ES = { DestinyInventoryItemDefinition: 'ítems', DestinyStatDefinition: 'stats', DestinySocketCategoryDefinition: 'categorías', DestinyDamageTypeDefinition: 'elementos', DestinyInventoryBucketDefinition: 'ranuras', DestinyStatGroupDefinition: 'grupos de stats', DestinyActivityDefinition: 'actividades', DestinyActivityModifierDefinition: 'modificadores', DestinyPlugSetDefinition: 'perks posibles', DestinyCollectibleDefinition: 'fuentes' };
     function onStep(s) {
       if (s.step === 'fin') { progress = null; drawHead(); return; }
       progress = s.bytes ? 'Bajando la base de datos del juego (' + (TABLE_ES[s.table] || s.table) + '): ' + (s.bytes / 1048576).toFixed(1) + ' MB…' : STEP_ES[s.step] || '';

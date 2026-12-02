@@ -76,6 +76,16 @@
     let builds = store.get('builds', []);
     const expanded = new Set();        // ranuras con la lista de opciones abierta
     const save = () => store.set('mesa', st);
+    const CAT = App.d2cat;
+    // "Incluir ítems que no tengo": necesita los perks posibles de cada arma (plug sets) en la base de datos del juego
+    const allOn = () => !!st.all && CAT.has(defs);
+    // ítem por id: del inventario, o virtual ("v:<hash>": no lo tenés)
+    const getItem = (id) => (!id ? null : CAT.isVirtual(id) ? CAT.virtual(defs, id.slice(2)) : byId.get(id) || null);
+    const ownedHashes = new Set(inv.items.map((it) => it.h));
+    // la subclase, con todas las opciones del juego si el interruptor está prendido
+    const subItemOf = () => { const it = st.sub && byId.get(st.sub.id); return it && allOn() ? CAT.fullSubclass(defs, it) : it; };
+    const pickerOpen = new Set();      // ranuras de arma con el buscador abierto
+    let lastOpt = null;                // última optimización: { before, steps } para poder deshacerla
 
     /* ---- valores por defecto: lo que tiene equipado el personaje ---- */
     function defaults(charId) {
@@ -109,7 +119,7 @@
       return el('select', { class: 'tc-sel ' + (cls2 || ''), 'aria-label': label, onchange: (ev) => onchange(ev.target.value) },
         options.map(([v, t]) => { const o = el('option', { value: v }, t); if (String(v) === String(value)) o.selected = true; return o; }));
     }
-    const locShort = (it) => (it.loc === 'vault' ? 'Bóveda' : ((inv.chars.find((c) => c.id === it.loc) || {}).cls !== undefined ? CLASS_ES[inv.chars.find((c) => c.id === it.loc).cls] : '')) + (it.eq ? ' · equipada' : '');
+    const locShort = (it) => it.virtual ? 'No lo tenés' : (it.loc === 'vault' ? 'Bóveda' : ((inv.chars.find((c) => c.id === it.loc) || {}).cls !== undefined ? CLASS_ES[inv.chars.find((c) => c.id === it.loc).cls] : '')) + (it.eq ? ' · equipada' : '');
 
     /* ---- ranuras editables (perks de armas, aspectos y fragmentos) ----
        slot: { id, sel } del estado (sel: índice de ranura → perk elegido); item: ítem del inventario.
@@ -132,8 +142,11 @@
           const many = others.length > (opts && opts.inlineMax !== undefined ? opts.inlineMax : 4);
           const open = !many || expanded.has(key);
           const pick = (h) => () => { if (h === s.p) delete slot.sel[i]; else slot.sel[i] = h; save(); draw(); };
-          const row = [UI.chip(defs, cur, { active: true })];
-          if (others.length && open) row.push(...others.map((h) => UI.chip(defs, D(h), { onclick: pick(h), disabled: chosenInCat.has(h) })));
+          // en la subclase con todo el juego: lo que no tenés desbloqueado queda marcado
+          const owned = opts && opts.ownedFrom && opts.ownedFrom.so[i] ? new Set([opts.ownedFrom.so[i].p, ...opts.ownedFrom.so[i].opts]) : null;
+          const mark = (h) => (owned && !owned.has(h) ? { cls: 'ms-unowned', note: 'No lo tenés desbloqueado' } : {});
+          const row = [UI.chip(defs, cur, Object.assign({ active: true }, mark(curH)))];
+          if (others.length && open) row.push(...others.map((h) => UI.chip(defs, D(h), Object.assign({ onclick: pick(h), disabled: chosenInCat.has(h) }, mark(h)))));
           if (many) row.push(el('button', { type: 'button', class: 'btn btn-ghost btn-sm ms-more', 'aria-expanded': open ? 'true' : 'false', onclick: () => { if (open) expanded.delete(key); else expanded.add(key); draw(); } }, open ? 'Cerrar' : 'Cambiar (' + others.length + ')'));
           lines.push(el('div', { class: 'tc-socket' + (slot.sel[i] !== undefined ? ' ms-changed' : '') }, row));
         }
@@ -148,8 +161,9 @@
       return el('div', { class: 'ms-item-head' },
         el('span', { class: 'tc-icon-wrap' }, UI.icon(d.i, 'tc-icon', d.n), dm && dm.i && d.t === 3 ? UI.icon(dm.i, 'tc-dmg', dm.n) : null),
         el('div', { class: 'tc-main' },
-          el('span', { class: 'tc-name' }, d.n, item.gt ? el('span', { class: 'tag tc-gt' }, 'T' + item.gt) : null),
-          el('span', { class: 'tc-sub' }, [d.t === 3 ? d.tn : d.t === 16 ? (SUB_ELEM[d.e] || '') : (defs.bucket[d.b] || {}).n, dm && d.t === 3 ? dm.n : null, locShort(item)].filter(Boolean).join(' · '))),
+          el('span', { class: 'tc-name' }, d.n, item.gt ? el('span', { class: 'tag tc-gt' }, 'T' + item.gt) : null, item.virtual ? el('span', { class: 'tag ms-tag-v' }, 'No lo tenés') : null),
+          el('span', { class: 'tc-sub' }, [d.t === 3 ? d.tn : d.t === 16 ? (SUB_ELEM[d.e] || '') : (defs.bucket[d.b] || {}).n, dm && d.t === 3 ? dm.n : null, item.virtual ? null : locShort(item)].filter(Boolean).join(' · ')),
+          item.virtual && CAT.source(defs, item.h) ? el('span', { class: 'tc-sub ms-source' }, 'Fuente: ' + CAT.source(defs, item.h)) : null),
         item.pw ? el('span', { class: 'tc-pw' }, String(item.pw)) : null);
     }
 
@@ -158,31 +172,73 @@
         el('div', { class: 'ms-sec-head' }, el('h3', null, title), control || null), body);
     }
 
+    /* ---- buscador de armas (tuyas y de todo el juego) ---- */
+    function picker(bucket, owned, setW, label) {
+      const norm = App.d2kb.norm;
+      const virtual = CAT.weapons(defs, bucket).filter((h) => !ownedHashes.has(h));
+      const input = el('input', { type: 'search', class: 'ms-pick-q', placeholder: 'Nombre o tipo (ej: "pulsos", "Vorpal")…', 'aria-label': 'Buscar ' + label });
+      const results = el('ul', { class: 'ms-pick-list' });
+      const fill = () => {
+        const q = norm(input.value).split(' ').filter(Boolean);
+        const match = (h) => { const d = D(h); const t = norm(d.n + ' ' + d.tn + ' ' + (d.en || '')); return q.every((w) => t.includes(w)); };
+        const rows = [];
+        for (const it of owned) { if (rows.length >= 30) break; if (match(it.h)) rows.push({ id: it.id, h: it.h, where: locShort(it) }); }
+        for (const h of virtual) { if (rows.length >= 30) break; if (match(h)) rows.push({ id: 'v:' + h, h, where: 'No lo tenés' + (CAT.source(defs, h) ? ' · ' + CAT.source(defs, h) : '') }); }
+        results.replaceChildren(...(rows.length ? rows.map((r) => {
+          const d = D(r.h), dm = defs.dmg[d.dmg];
+          return el('li', null, el('button', { type: 'button', class: 'ms-pick-item', onclick: () => setW(r.id) },
+            UI.icon(d.i, 'ms-pick-i', ''),
+            el('span', { class: 'tc-main' }, el('span', { class: 'tc-name' }, d.n), el('span', { class: 'tc-sub' }, [d.tn, dm && dm.n, r.where].filter(Boolean).join(' · '))))); })
+          : [el('li', { class: 'muted small' }, 'Nada coincide.')]));
+      };
+      let t = null;
+      input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(fill, 120); });
+      fill();
+      setTimeout(() => input.focus(), 0);
+      return el('div', { class: 'ms-picker' }, input, results,
+        el('p', { class: 'muted small' }, 'Primero las tuyas; después las de todo el juego (' + virtual.length + '). Muestra hasta 30: escribí para filtrar.'));
+    }
+
     /* ---- armado de la build ---- */
     function drawBuild() {
       const chars = inv.chars.map((c) => [c.id, CLASS_ES[c.cls] + ' (' + c.light + ')']);
       const subs = inv.items.filter((it) => it.loc === st.char && D(it.h) && D(it.h).t === 16);
       const exos = inv.items.filter((it) => D(it.h) && D(it.h).t === 2 && D(it.h).tier === 6 && D(it.h).cls === cls())
         .sort((a, b) => D(a.h).n.localeCompare(D(b.h).n, 'es'));
-      const subItem = st.sub && byId.get(st.sub.id);
-      const exoItem = st.exo && byId.get(st.exo);
+      const exoVirtual = allOn() ? CAT.exotics(defs, cls()).filter((h) => !ownedHashes.has(h)) : [];
+      const subItem = subItemOf();
+      const exoItem = getItem(st.exo);
 
       const parts = [];
+      const canAll = CAT.has(defs);
+      parts.push(el('div', { class: 'card ms-sec ms-all' },
+        el('label', { class: 'ms-all-row' },
+          el('input', { type: 'checkbox', checked: !!st.all, disabled: !canAll, onchange: (ev) => { st.all = ev.target.checked; save(); draw(); } }),
+          el('span', null, el('strong', null, 'Incluir ítems que no tengo'),
+            el('span', { class: 'muted small ms-all-note' }, canAll
+              ? ' · armas y exóticos de todo el juego, con todos los perks que pueden salir, y aspectos y fragmentos sin desbloquear. Las sugerencias también buscan ahí.'
+              : ' · volvé a sincronizar para traer los perks posibles de cada arma.')))));
       parts.push(section('Personaje', select(st.char, chars, (v) => { defaults(v); draw(); }, 'Personaje'), null, 'ms-sec-inline'));
       parts.push(section('Subclase',
         subs.length ? select(st.sub ? st.sub.id : '', [['', '—'], ...subs.map((it) => [it.id, D(it.h).n + (it.eq ? ' (equipada)' : '')])], (v) => { st.sub = v ? { id: v, sel: {} } : null; save(); draw(); }, 'Subclase') : null,
-        subItem ? [itemHead(subItem), el('div', { class: 'tc-sockets' }, sockets(st.sub, subItem, { inlineMax: 0 }))]
+        subItem ? [itemHead(subItem), el('div', { class: 'tc-sockets' }, sockets(st.sub, subItem, { inlineMax: 0, ownedFrom: allOn() ? byId.get(st.sub.id) : null }))]
           : el('p', { class: 'muted small' }, subs.length ? 'Elegí una subclase.' : 'No hay subclases en la copia sincronizada. Volvé a sincronizar para traerlas.')));
       parts.push(section('Exótico de armadura',
-        select(st.exo || '', [['', exos.length ? '— sin exótico —' : 'No tenés exóticos de esta clase'], ...exos.map((it) => [it.id, D(it.h).n + ' · ' + locShort(it)])], (v) => { st.exo = v || null; save(); draw(); }, 'Exótico de armadura'),
+        select(st.exo || '', [['', exos.length || exoVirtual.length ? '— sin exótico —' : 'No tenés exóticos de esta clase'], ...exos.map((it) => [it.id, D(it.h).n + ' · ' + locShort(it)]),
+          ...exoVirtual.map((h) => ['v:' + h, D(h).n + ' · no lo tenés'])], (v) => { st.exo = v || null; save(); draw(); }, 'Exótico de armadura'),
         exoItem ? [itemHead(exoItem), el('div', { class: 'tc-sockets' }, sockets({ sel: {} }, exoItem, { readonly: true }))] : null));
       INV().WEAPON_SLOTS.forEach((b, k) => {
         const list = inv.items.filter((it) => D(it.h) && D(it.h).t === 3 && D(it.h).b === b).sort((a, c) => (c.loc === st.char) - (a.loc === st.char) || c.pw - a.pw);
         const slot = st.w && st.w[k];
-        const item = slot && byId.get(slot.id);
-        parts.push(section((defs.bucket[b] || {}).n || 'Arma',
-          select(slot ? slot.id : '', [['', '—'], ...list.map((it) => [it.id, D(it.h).n + (it.gt ? ' T' + it.gt : '') + ' · ' + locShort(it)])], (v) => { st.w = st.w || [null, null, null]; st.w[k] = v ? { id: v, sel: {} } : null; save(); draw(); }, 'Arma: ' + ((defs.bucket[b] || {}).n || '')),
-          item ? [itemHead(item), el('div', { class: 'tc-sockets' }, sockets(slot, item))] : el('p', { class: 'muted small' }, 'Elegí un arma.')));
+        const item = slot && getItem(slot.id);
+        const setW = (v) => { st.w = st.w || [null, null, null]; st.w[k] = v ? { id: v, sel: {} } : null; pickerOpen.delete(k); save(); draw(); };
+        const label = 'Arma: ' + ((defs.bucket[b] || {}).n || '');
+        const control = allOn()
+          ? el('button', { type: 'button', class: 'btn btn-sm', 'aria-expanded': pickerOpen.has(k) ? 'true' : 'false', 'aria-label': 'Buscar ' + label, onclick: () => { if (pickerOpen.has(k)) pickerOpen.delete(k); else pickerOpen.add(k); drawBuild(); } }, pickerOpen.has(k) ? 'Cerrar' : '🔎 Buscar arma')
+          : select(slot ? slot.id : '', [['', '—'], ...list.map((it) => [it.id, D(it.h).n + (it.gt ? ' T' + it.gt : '') + ' · ' + locShort(it)])], setW, label);
+        parts.push(section((defs.bucket[b] || {}).n || 'Arma', control, [
+          allOn() && pickerOpen.has(k) ? picker(b, list, setW, label) : null,
+          ...(item ? [itemHead(item), el('div', { class: 'tc-sockets' }, sockets(slot, item))] : [el('p', { class: 'muted small' }, 'Elegí un arma.')])]));
       });
       app.fill(left, parts);
     }
@@ -241,20 +297,14 @@
         if (!slot || !item) return;
         item.so.forEach((s, i) => { const h = slot.sel[i] !== undefined ? slot.sel[i] : s.p; const p = D(h); if (p && p.n && s.vis) list.push(p); });
       };
-      add(st.sub, st.sub && byId.get(st.sub.id));
-      add(st.exo ? { sel: {} } : null, st.exo && byId.get(st.exo));
-      (st.w || []).forEach((w) => add(w, w && byId.get(w.id)));
+      add(st.sub, st.sub && subItemOf());
+      add(st.exo ? { sel: {} } : null, getItem(st.exo));
+      (st.w || []).forEach((w) => add(w, w && getItem(w.id)));
       return list;
     }
 
     function summary(cur) {
-      const ref = (slot) => (slot && byId.get(slot.id) ? { item: byId.get(slot.id), sel: slot.sel || {} } : null);
-      const res = App.d2eval.run({
-        defs,
-        build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
-        obj: { k: st.obj.k, info: cur ? cur.info : null },
-        nums: (App.d2comp.cached() || {}).perks || null
-      });
+      const res = App.d2eval.run(buildInput(cur));
       const plugs = chosenPlugs();
       const named = plugs.filter((p) => p.en).length;
       const LIGHT = { verde: ['ms-light-ok', 'Buena combinación'], amarillo: ['ms-light-warn', 'Se puede mejorar'], rojo: ['ms-light-bad', 'Hay problemas'] };
@@ -307,28 +357,24 @@
       const my = ++sugToken;
       const list = el('ul', { class: 'ms-sugs' });
       const status = el('p', { class: 'muted small ms-sug-status' }, 'Buscando mejoras…');
-      const box = el('div', { class: 'ms-sug-box' }, el('h4', null, '💡 Mejoras posibles'), status, list);
-      const ref = (slot) => (slot && byId.get(slot.id) ? { item: byId.get(slot.id), sel: Object.assign({}, slot.sel || {}) } : null);
-      const input = {
-        defs,
-        build: { sub: ref(st.sub), exo: st.exo && byId.get(st.exo) ? { item: byId.get(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
-        obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
-        nums: (App.d2comp.cached() || {}).perks || null,
-        exoCands: inv.items.filter((it) => D(it.h) && D(it.h).t === 2 && D(it.h).tier === 6 && D(it.h).cls === cls())
-      };
+      const box = el('div', { class: 'ms-sug-box' },
+        el('div', { class: 'ms-sug-top' }, el('h4', null, '💡 Mejoras posibles'),
+          el('button', { class: 'btn btn-sm btn-primary ms-opt', onclick: (ev) => optimize(ev.currentTarget) }, '✨ Optimizar para este objetivo')),
+        lastOpt ? optSummary() : null, status, list);
+      const input = searchInput(cur);
+      const where = allOn() ? 'todo el juego' : 'todo tu inventario';
       let found = [];
-      const show = (searching) => {
+      const show = (searching, pct) => {
         found.sort((a, b) => b.gain - a.gain);
         list.replaceChildren(...found.slice(0, 6).map(sugItem));
-        status.textContent = searching ? (found.length ? 'Buscando también en todo tu inventario…' : 'Buscando en todo tu inventario…')
-          : found.length ? 'Solo con piezas que tenés y opciones que cada arma puede tener.' : 'No encontré cambios que mejoren esta build para este objetivo.';
+        status.textContent = searching ? 'Buscando ' + (found.length ? 'también ' : '') + 'en ' + where + '…' + (pct ? ' ' + pct + '%' : '')
+          : found.length ? (allOn() ? 'Con tus ítems y los de todo el juego (perks que pueden salir).' : 'Solo con piezas que tenés y opciones que cada arma puede tener.') : 'No encontré cambios que mejoren esta build para este objetivo.';
       };
       setTimeout(() => {
         if (my !== sugToken) return;
         found = App.d2eval.suggest(input).list;
         show(true);
-        input.candidates = INV().WEAPON_SLOTS.map((b) => inv.items.filter((it) => D(it.h) && D(it.h).t === 3 && D(it.h).b === b));
-        App.d2eval.searchInventory(input, null, () => my !== sugToken).then((res) => {
+        App.d2eval.searchInventory(input, (d, t) => { if (my === sugToken && t > 200) show(true, Math.floor((d / t) * 100)); }, () => my !== sugToken).then((res) => {
           if (!res || my !== sugToken) return;
           // si el arma nueva gana más que cambiarle perks a la actual en esa ranura, quedan las dos: elegís vos
           found = found.concat(res);
@@ -351,18 +397,90 @@
           el('span', { class: 'tag ms-sug-gain', title: 'Cuánto sube el puntaje del diagnóstico' }, '+' + sg.gain),
           el('button', { class: 'btn btn-sm', onclick: () => applySug(sg) }, 'Aplicar')),
         sg.type === 'weapon' && byId.get(sg.id) ? el('div', { class: 'muted small ms-sug-where' }, 'Está en: ' + locShort(byId.get(sg.id))) : null,
+        (sg.type === 'weapon' || sg.type === 'exo') && CAT.isVirtual(sg.id) ? el('div', { class: 'small ms-sug-where ms-sug-v' }, 'No lo tenés' + (CAT.source(defs, sg.id.slice(2)) ? ' · Fuente: ' + CAT.source(defs, sg.id.slice(2)) : '')) : null,
         lines.length ? el('ul', { class: 'ms-sug-lines' }, lines) : null);
     }
 
     function applySug(sg) {
+      applyToState(sg);
+      save(); draw();
+      app.toast('Cambio aplicado. Si no te convence, lo deshacés eligiendo de nuevo en la build.', 'ok');
+    }
+
+    function applyToState(sg) {
       if (sg.type === 'perks') st.w[sg.k].sel = Object.assign({}, sg.sel);
       else if (sg.type === 'sub') {
         const s = byId.get(st.sub.id).so[sg.i];
         if (s && s.p === sg.h) delete st.sub.sel[sg.i]; else st.sub.sel[sg.i] = sg.h;
       } else if (sg.type === 'exo') st.exo = sg.id;
       else if (sg.type === 'weapon') { st.w = st.w || [null, null, null]; st.w[sg.k] = { id: sg.id, sel: Object.assign({}, sg.sel) }; }
+    }
+
+    /* ---- entradas del diagnóstico y de la búsqueda ---- */
+    function buildInput(cur) {
+      const ref = (slot) => { const it = slot && getItem(slot.id); return it ? { item: it, sel: Object.assign({}, slot.sel || {}) } : null; };
+      const sub = st.sub && subItemOf();
+      return {
+        defs,
+        build: { sub: sub ? { item: sub, sel: Object.assign({}, st.sub.sel || {}) } : null, exo: getItem(st.exo) ? { item: getItem(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref) },
+        obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
+        nums: (App.d2comp.cached() || {}).perks || null
+      };
+    }
+
+    function searchInput(cur) {
+      const input = buildInput(cur);
+      const norm = App.d2kb.norm;
+      const owned = (t, pred) => inv.items.filter((it) => D(it.h) && D(it.h).t === t && pred(D(it.h)));
+      input.exoCands = owned(2, (d) => d.tier === 6 && d.cls === cls());
+      input.candidates = INV().WEAPON_SLOTS.map((b) => owned(3, (d) => d.b === b));
+      if (allOn()) {
+        input.exoCands = input.exoCands.concat(CAT.exotics(defs, cls()).filter((h) => !ownedHashes.has(h)).map((h) => CAT.virtual(defs, h)));
+        input.candidates = input.candidates.map((l, k) => l.concat(CAT.weapons(defs, INV().WEAPON_SLOTS[k]).filter((h) => !ownedHashes.has(h)).map((h) => CAT.virtual(defs, h))));
+        // en las armas que no tenés solo se prueban los perks que el diagnóstico sabe evaluar: los demás no cambian el puntaje
+        input.useful = (h) => { const p = D(h); if (!p) return false; const pr = App.d2eval.profile(p); return pr.known || pr.detected || !!(input.nums && p.en && input.nums[norm(p.en)]); };
+      }
+      return input;
+    }
+
+    /* ---- optimizar: aplicar la mejor mejora, recalcular y repetir hasta que no haya más ---- */
+    let optRun = 0;
+    async function optimize(btn) {
+      const my = ++optRun;
+      const before = JSON.parse(JSON.stringify(st));
+      const steps = [];
+      const cur = currentAct();
+      if (btn) { btn.disabled = true; btn.textContent = 'Optimizando…'; }
+      const record = (sg) => { applyToState(sg); steps.push({ text: sg.text, gain: sg.gain, v: (sg.type === 'weapon' || sg.type === 'exo') && CAT.isVirtual(sg.id) }); };
+      // primero los cambios baratos (perks, aspectos y fragmentos, exótico); cuando no queda ninguno, se busca un arma
+      // mejor en el inventario (o en todo el juego) y se vuelve a empezar. Hasta 4 búsquedas grandes.
+      let deepRuns = 0;
+      for (let n = 0; n < 14; n++) {
+        const input = searchInput(cur);
+        const quick = App.d2eval.suggest(input).list[0];
+        if (quick) { record(quick); continue; }
+        if (deepRuns >= 4) break;
+        deepRuns++;
+        if (btn) btn.textContent = 'Optimizando… buscando armas (' + deepRuns + ')';
+        const deep = await App.d2eval.searchInventory(input, null, () => my !== optRun);
+        if (deep === null || my !== optRun) return;
+        if (!deep.length) break;
+        record(deep[0]);
+      }
+      if (!steps.length) { if (btn) { btn.disabled = false; btn.textContent = '✨ Optimizar para este objetivo'; } app.toast('No encontré nada que mejore esta build para este objetivo.', 'ok'); return; }
+      lastOpt = { before, steps };
       save(); draw();
-      app.toast('Cambio aplicado. Si no te convence, lo deshacés eligiendo de nuevo en la build.', 'ok');
+      app.toast('Build optimizada: ' + steps.length + (steps.length === 1 ? ' cambio.' : ' cambios.'), 'ok');
+    }
+
+    function optSummary() {
+      const total = Math.round(lastOpt.steps.reduce((a, s) => a + s.gain, 0) * 10) / 10;
+      return el('div', { class: 'ms-opt-sum', role: 'status' },
+        el('div', { class: 'ms-sug-head' },
+          el('strong', { class: 'ms-sug-t' }, '✨ Optimización aplicada: ' + lastOpt.steps.length + (lastOpt.steps.length === 1 ? ' cambio' : ' cambios') + ' (+' + total + ')'),
+          el('button', { class: 'btn btn-sm', onclick: () => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, lastOpt.before); lastOpt = null; save(); draw(); app.toast('Volví a la build de antes.', 'ok'); } }, 'Deshacer'),
+          el('button', { class: 'btn btn-ghost btn-sm', 'aria-label': 'Cerrar el resumen', onclick: () => { lastOpt = null; drawSide(); } }, '✕')),
+        el('ol', { class: 'ms-opt-steps' }, lastOpt.steps.map((s) => el('li', null, s.text + ' (+' + s.gain + ')' + (s.v ? ' — no lo tenés' : '')))));
     }
 
     /* ---- builds guardadas ---- */
@@ -389,7 +507,7 @@
     // si una build guardada usa ítems que ya no están (desarmados o borrados), se avisa
     function missingNote() {
       const ids = [st.sub && st.sub.id, st.exo, ...(st.w || []).map((w) => w && w.id)].filter(Boolean);
-      const gone = ids.filter((id) => !byId.has(id)).length;
+      const gone = ids.filter((id) => !getItem(id)).length;
       return gone ? el('p', { class: 'small tc-error' }, gone + (gone === 1 ? ' ítem' : ' ítems') + ' de esta build ya no está en tu inventario.') : null;
     }
 
@@ -398,7 +516,7 @@
     // números de la comunidad: se cargan en segundo plano y, cuando llegan, se recalcula todo
     const offComp = App.on('d2:comp', () => { compErr = null; draw(); });
     if (!App.d2comp.cached()) App.d2comp.load(defs).catch((e) => { compErr = e.message || String(e); drawSide(); });
-    return () => { offComp(); sugToken++; };
+    return () => { offComp(); sugToken++; optRun++; };
   }
 
   App.d2mesa = { render, readMods, groups };

@@ -141,3 +141,25 @@
 .ms-nums { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
 .ms-num-total { color: var(--accent); }
 .ms-num-src { font-size: .75rem; margin: 8px 0 0; }
+
+/* ---------- Ítems que no tenés ---------- */
+.ms-all { padding-top: 12px; padding-bottom: 12px; }
+.ms-all-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ms-all-row input { margin-top: 3px; width: auto; flex: none; }
+.ms-all-note { font-weight: 400; }
+.tc-chip.ms-unowned { border-style: dashed; }
+.ms-tag-v { color: var(--muted); border-style: dashed; }
+.ms-source { font-size: .78rem; }
+.ms-picker { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 12px; background: var(--bg-2); }
+.ms-pick-q { width: 100%; }
+.ms-pick-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.ms-pick-item { display: flex; gap: 10px; align-items: center; width: 100%; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ms-pick-item:hover { border-color: var(--accent); }
+.ms-pick-i { width: 32px; height: 32px; border-radius: 4px; flex: none; }
+.ms-pick-item .tc-noimg, .ms-pick-item .tc-broken { width: 32px; height: 32px; }
+.ms-picker > .muted { margin: 6px 0 0; }
+.ms-sug-top { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 4px; }
+.ms-sug-top h4 { margin: 0; }
+.ms-sug-v { color: var(--accent); }
+.ms-opt-sum { border: 1px solid var(--ok); border-radius: 8px; padding: 9px 11px; margin: 8px 0; }
+.ms-opt-steps { margin: 6px 0 0; padding-left: 20px; font-size: .85rem; display: flex; flex-direction: column; gap: 3px; }

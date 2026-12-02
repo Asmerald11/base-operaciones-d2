@@ -14,6 +14,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
   - **Mesa de pruebas**: armás una build completa (subclase con aspectos y fragmentos, exótico, tres armas con sus perks) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Builds guardadas.
   - **Diagnóstico en vivo**: sinergias, piezas que se pisan, redundancias, perks que no encajan con el arma o el objetivo, oleadas y cambios de stats. Cada aviso dice por qué y de dónde sale la regla. Base de conocimiento en `juego/core/conocimiento.js`, reglas en `juego/core/evaluador.js`.
   - **Mejoras posibles**: prueba combinaciones de perks, aspectos y fragmentos, otros exóticos y armas de todo tu inventario, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar.
+  - **Ítems que no tenés**: interruptor para usar armas y exóticos de todo el juego (con todos los perks que pueden salir y de dónde se consiguen) y aspectos y fragmentos sin desbloquear. Las sugerencias también buscan ahí. Botón **Optimizar** con Deshacer. Catálogo en `juego/core/catalogo.js`.
   - **Números de la comunidad**: porcentajes de daño de cada perk leídos en vivo del Destiny Data Compendium (hoja "Weapon Perks"), total multiplicado por arma y puntaje ponderado por daño. Lector en `juego/core/compendio.js`.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.

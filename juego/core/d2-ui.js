@@ -28,7 +28,7 @@
   /** Pastilla de un perk. o: { active, onclick, disabled } */
   function chip(defs, p, o) {
     const opt = o || {};
-    const attrs = { class: 'tc-chip' + (opt.active ? ' on' : '') + (opt.onclick ? ' pick' : ''), title: plugTitle(defs, p) };
+    const attrs = { class: 'tc-chip' + (opt.active ? ' on' : '') + (opt.onclick ? ' pick' : '') + (opt.cls ? ' ' + opt.cls : ''), title: plugTitle(defs, p) + (opt.note ? '\n' + opt.note : '') };
     if (opt.onclick) {
       return el('button', Object.assign(attrs, { type: 'button', disabled: opt.disabled, 'aria-pressed': opt.active ? 'true' : 'false', onclick: opt.onclick }),
         icon(p.i, 'tc-chip-i', ''), el('span', null, p.n));

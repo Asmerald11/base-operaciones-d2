@@ -20,21 +20,30 @@ function slimItem(d) {
   if (t === 3 || t === 2) {
     if (!d.equippable && !(d.inventory && d.inventory.bucketTypeHash)) return null;
     const so = d.sockets || {};
-    return {
+    const tier = (d.inventory && d.inventory.tierType) || 0;
+    const v = {
       n: p.name || '', i: p.icon || '', t, st: d.itemSubType || 0, tn: d.itemTypeDisplayName || '',
-      tier: (d.inventory && d.inventory.tierType) || 0, tierN: (d.inventory && d.inventory.tierTypeName) || '',
+      tier, tierN: (d.inventory && d.inventory.tierTypeName) || '',
       b: (d.inventory && d.inventory.bucketTypeHash) || 0,
       dmg: d.defaultDamageTypeHash || 0, cls: d.classType === undefined ? 3 : d.classType,
       sg: (d.stats && d.stats.statGroupHash) || 0,
       sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []])
     };
+    // para usar ítems que no tenés: qué puede tener cada ranura (armas legendarias y exóticas, armaduras exóticas)
+    if ((t === 3 && tier >= 5) || (t === 2 && tier === 6)) {
+      v.so = socketPools(so);
+      v.rp = v.so.some((e) => e[1]) ? 1 : 0;           // tiene perks aleatorios (se sigue consiguiendo con rolls)
+      if (d.collectibleHash) v.coll = d.collectibleHash;
+    }
+    return v;
   }
   if (t === 16) {   // subclase: sus ranuras son súper, habilidades, aspectos y fragmentos
     const so = d.sockets || {};
     return {
       n: p.name || '', i: p.icon || '', t, cls: d.classType === undefined ? 3 : d.classType,
       e: (d.talentGrid && d.talentGrid.hudDamageType) || 0,
-      sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []])
+      sc: (so.socketCategories || []).map((c) => [c.socketCategoryHash, c.socketIndexes || []]),
+      so: socketPools(so)
     };
   }
   if (d.plug) {
@@ -46,6 +55,12 @@ function slimItem(d) {
     };
   }
   return null;
+}
+
+// Por ranura: [plug inicial, plug set aleatorio, plug set fijo, plugs fijos (hasta 40)]
+function socketPools(so) {
+  return (so.socketEntries || []).map((e) => [e.singleInitialItemHash || 0, e.randomizedPlugSetHash || 0, e.reusablePlugSetHash || 0,
+    (e.reusablePlugItems || []).slice(0, 40).map((x) => x.plugItemHash).filter(Boolean)]);
 }
 
 const SLIM = {
@@ -61,6 +76,9 @@ const SLIM = {
   DestinyStatGroupDefinition: { key: 'sg', slim: (d) => ({ ss: (d.scaledStats || []).map((s) => [s.statHash, s.maximumValue || 0, s.displayAsNumeric ? 1 : 0]) }) },
   // Mazmorras (modo 82) y raids (modo 4), con sus modificadores posibles (campeones, oleadas, escudos…)
   DestinyActivityDefinition: { key: 'act', optional: true, slim: slimActivity, want: (s) => /"activityModeTypes":\[[^\]]*\b(82|4)\b|"directActivityModeType":(82|4)\b/.test(s) },
+  // Conjuntos de perks que pueden salir en cada ranura (solo los que todavía pueden salir) y de dónde sale cada ítem
+  DestinyPlugSetDefinition: { key: 'ps', optional: true, slim: (d) => ({ p: (d.reusablePlugItems || []).filter((x) => x.currentlyCanRoll !== false).map((x) => x.plugItemHash).filter(Boolean) }) },
+  DestinyCollectibleDefinition: { key: 'col', optional: true, slim: (d) => (d.sourceString ? { s: d.sourceString } : null) },
   DestinyActivityModifierDefinition: { key: 'mod', optional: true, slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '', i: (d.displayProperties || {}).icon || '' }) }
 };
 

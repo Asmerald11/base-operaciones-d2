@@ -4,6 +4,22 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.4 — 01/12/2026
+- **Ítems que no tenés en la mesa de pruebas.** Interruptor **"Incluir ítems que no tengo"**:
+  - **Armas de todo el juego:** cada ranura tiene un buscador (por nombre o tipo) con tus armas primero y después las del juego. Cada arma que no tenés trae todos los perks que pueden salir en cada columna (solo los que todavía salen) y **de dónde se consigue**.
+  - **Exóticos de armadura de todo el juego** para tu clase.
+  - **Subclase completa:** aspectos y fragmentos sin desbloquear, marcados con borde punteado.
+  - Lo que no tenés queda marcado "No lo tenés" con su fuente, también si apagás el interruptor.
+- **Sugerencias en todo el juego:** con el interruptor prendido, también buscan armas que no tenés, con el mejor perk de cada columna para tu objetivo ("Conseguí X como arma de poder, con A y B"), y exóticos que no tenés. Cada una dice de dónde sale.
+- **✨ Optimizar para este objetivo:** aplica los cambios que mejoran la build (primero perks, aspectos, fragmentos y exótico; después busca armas mejores) hasta que no queda nada. Muestra la lista de cambios, cuánto subió el puntaje y un botón **Deshacer**.
+- **La sincronización trae dos tablas más** de Bungie: los conjuntos de perks que puede tener cada arma y de dónde sale cada ítem. La primera sincronización después de actualizar vuelve a bajar la base de datos del juego. Si alguna de las dos falla, la sincronización sigue y entra en el aviso de fuentes.
+- **Más rápido:** el diagnóstico guarda lo que no cambia de cada pieza (su perfil y su tipo) en vez de recalcularlo en cada prueba. Recorrer 1.800 armas con 5 columnas de 8 perks pasó de 6,6 s a 1,8 s, con los mismos resultados.
+- Cómo se probó:
+  - Contra el Bungie de prueba, ahora con conjuntos de perks, fuentes, 24 armas y 2 exóticos que no tenés, aspectos y fragmentos sin desbloquear, un perk que ya no sale (no aparece) y una versión vieja de un arma sin perks aleatorios (no aparece).
+  - Buscador, armas y exóticos que no tenés, subclase completa, sugerencias, y Optimizar: de "Hay problemas" (0) a "Buena combinación" (+14) en 0,45 s. Deshacer vuelve a la build de antes. Apagar el interruptor saca lo que no tenés de las sugerencias.
+  - Prueba del motor: para un arma que no tenés elige el mejor perk de cada columna; sin perks útiles no propone nada.
+  - En celular no hay desborde. Las pruebas anteriores siguen pasando.
+
 ## 0.3.3 — 01/12/2026
 - **Números de la comunidad en la mesa de pruebas**, leídos del Destiny Data Compendium (hoja "Weapon Perks").
   - Cada perk muestra su porcentaje de daño al pasar el mouse. Si el valor depende del caso (precisión o cuerpo, primarias o pesadas, cargas), muestra el rango, por ejemplo "+10 a +20%".

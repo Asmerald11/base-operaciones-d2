@@ -132,7 +132,14 @@
   };
 
   // "Auto-Loading Holster" → "auto loading holster"; "Fourth Time's the Charm" → "fourth times the charm"
-  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019]/g, '')
+  const normMemo = new Map();
+  const norm = (s) => {
+    const k = String(s || '');
+    let v = normMemo.get(k);
+    if (v === undefined) { v = normRaw(k); if (normMemo.size > 20000) normMemo.clear(); normMemo.set(k, v); }
+    return v;
+  };
+  const normRaw = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019]/g, '')
     .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
   App.d2kb = { perks, exotics, debuffWeapons, NO_PRECISION, VERBS, VOID_DEBUFFS, TRIG_ES, EFF_ES, norm, version: 1 };

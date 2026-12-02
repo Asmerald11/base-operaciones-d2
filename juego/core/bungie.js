@@ -15,7 +15,7 @@
   const AUTH_URL = BASE + '/es/OAuth/Authorize';
   const SESSION_KEY = App.prefix.replace(/:$/, '') + '-sesion';
   const STATE_KEY = App.prefix + 'bungie-state';
-  const MANIFEST_SCHEMA = 2;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
+  const MANIFEST_SCHEMA = 3;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
   const SRC_API = ['bungie-api', 'API de Bungie'];
   const SRC_MANIFEST = ['bungie-manifest', 'Base de datos del juego (Bungie)'];
   // Componentes de GetProfile: perfil, bóveda, personajes, inventarios, equipado, instancias, stats, sockets, perks posibles
@@ -189,7 +189,8 @@
     // una tabla opcional que desapareció (404) o cambió de formato también se avisa, aunque la sincronización siga
     for (const w of warnings) {
       const e = bErr(w.message, { status: w.status });
-      reportFail(['bungie-manifest-extra', 'Base de datos del juego: ' + (w.lang === 'en' ? 'nombres en inglés' : 'mazmorras y raids') + ' (Bungie)'], BASE + '/common/destiny2_content/json/', e, w.status ? 'fetch' : 'format');
+      const what = w.lang === 'en' ? 'nombres en inglés' : ({ DestinyActivityDefinition: 'mazmorras y raids', DestinyActivityModifierDefinition: 'modificadores de actividades', DestinyPlugSetDefinition: 'perks posibles de cada arma', DestinyCollectibleDefinition: 'de dónde sale cada ítem' })[w.table] || w.table;
+      reportFail(['bungie-manifest-extra', 'Base de datos del juego: ' + what + ' (Bungie)'], BASE + '/common/destiny2_content/json/', e, w.status ? 'fetch' : 'format');
     }
     defsMem = { version: info.version, lang, schema: MANIFEST_SCHEMA, savedAt: Date.now(), defs, warnings: warnings.map((w) => w.table + (w.lang ? ' (' + w.lang + ')' : '') + ': ' + w.message) };
     await App.d2db.set('manifest', defsMem).catch((e) => { console.warn('No se guardó la base de datos del juego', e); });
