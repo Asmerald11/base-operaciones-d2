@@ -14,6 +14,9 @@ const post = typeof postMessage === 'function' ? (m) => postMessage(m) : () => {
 
 const PCH_ARCHETYPE = 778194869;   // PlugCategoryHashes.ArmorArchetypes
 const PCH_TUNING = 3481777685;      // PlugCategoryHashes.CoreGearSystemsArmorTieringPlugsTuningMods
+const PCH_ART_PERK = 3878350949;    // PlugCategoryHashes.ArtifactPerks
+const PCH_ART_RESET = 385143295;    // PlugCategoryHashes.ArtifactReset
+const BUCKET_ARTIFACT = 1506418338; // BucketHashes.Artifacts
 // perks de los bonos de set: se guardan solo los que usa algún set (la tabla de perks es enorme)
 const NEED_PERKS = new Set();
 const hashOf = (s) => { const m = /"hash":(\d+)/.exec(s); return m ? Number(m[1]) : 0; };
@@ -53,6 +56,12 @@ function slimItem(d) {
     }
     return v;
   }
+  // artefacto de temporada (Artefactos 2.0): siete ranuras de perks que toman hasta un tier cada una
+  if (d.inventory && d.inventory.bucketTypeHash === BUCKET_ARTIFACT) {
+    const so = d.sockets || {};
+    if (!(so.socketEntries || []).length) return null;
+    return { n: p.name || '', i: p.icon || '', t: t || 0, art: 1, fl: d.flavorText || '', b: BUCKET_ARTIFACT, so: socketPools(so) };
+  }
   if (t === 16) {   // subclase: sus ranuras son súper, habilidades, aspectos y fragmentos
     const so = d.sockets || {};
     return {
@@ -75,6 +84,8 @@ function slimItem(d) {
     // arquetipo de armadura 3.0 (Gunner, Bulwark…) y mods de ajuste de stats
     if (d.plug.plugCategoryHash === PCH_ARCHETYPE) v.ar = 1;
     else if (d.plug.plugCategoryHash === PCH_TUNING) v.tun = 1;
+    else if (d.plug.plugCategoryHash === PCH_ART_PERK) v.artp = 1;
+    else if (d.plug.plugCategoryHash === PCH_ART_RESET) v.artr = 1;
     return v;
   }
   return null;
@@ -90,7 +101,7 @@ const SLIM = {
   DestinyInventoryItemDefinition: {
     key: 'item', slim: slimItem,
     // filtro barato sobre el texto antes de interpretarlo: solo armas, armaduras, subclases y plugs
-    want: (s) => s.indexOf('"plug":{') !== -1 || /"itemType":(2|3|16),/.test(s)
+    want: (s) => s.indexOf('"plug":{') !== -1 || /"itemType":(2|3|16),/.test(s) || s.indexOf('"bucketTypeHash":1506418338') !== -1
   },
   DestinyStatDefinition: { key: 'stat', slim: (d) => ({ n: (d.displayProperties || {}).name || '', d: (d.displayProperties || {}).description || '' }) },
   DestinySocketCategoryDefinition: { key: 'cat', slim: (d) => ({ n: (d.displayProperties || {}).name || '', style: d.categoryStyle || 0 }) },

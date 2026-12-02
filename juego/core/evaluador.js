@@ -5,6 +5,7 @@
    explica el porqué y dice de dónde sale la regla.
    Entrada: { defs, build: { sub: {item, sel}, exo: {item}, w: [{item, sel} | null ×3], arm? }, obj: { k, info }, nums? }
      arm: { cls, exoBucket, set: { bucket: setHash }, mods: { bucket: { ranura: mod } } } (armadura legendaria)
+     art: { h, sel: { ranura: perk } } (artefacto)
    Salida:  { findings: [{ lvl, kind, text, src, w, bonus }], unknown: [nombres], dmg: [por arma], score, light }
    ========================================================= */
 (function () {
@@ -94,6 +95,11 @@
     plugsOf('exo', 'exótico', build.exo);
     (build.w || []).forEach((w, k) => plugsOf('w' + k, SLOT_ES[k], w));
     if (build.arm && App.d2arm) armPieces(defs, build.arm, out);
+    if (build.art && App.d2art) {
+      for (const c of App.d2art.chosen(defs, build.art)) {
+        if (c.p && c.p.n) out.push({ slot: 'art', slotEs: 'artefacto', idx: c.k, h: c.h, orig: c.h, p: c.p, prof: profile(c.p), kind: kindOf(c.p) });
+      }
+    }
     return out;
   }
 
@@ -132,20 +138,27 @@
     let r = armCache.get(p);
     if (r) return r;
     const name = p.en || '', t = (p.en || '') + '. ' + (p.ed || '');
+    const isMod = /^enhancements/.test(p.pc || '');
     const eff = [];
     if (/\b(grenade|melee|class ability|super|ability) energy\b/i.test(t)) eff.push('ability_energy');
     if (/\bheal|\bhealth\b|damage resistance|\bovershield|restoration|\bcure\b|woven mail|frost armor/i.test(t)) eff.push('survival');
     // el tipo de arma se busca en el nombre del mod (Hand Cannon Loader) o en la descripción del bono de set
-    const src = p.pc ? name : t;
+    const src = isMod ? name : t;
     const types = WTYPE.filter(([, re]) => re.test(src)).map(([st]) => st).filter((st, i, a) => !(st === 11 && a.includes(22)));
     // elemento y munición, solo en el nombre de los mods (en un bono de set, "Heavy ammo" suele ser lo que da, no lo que pide)
-    const em = p.pc ? /\b(kinetic|arc|solar|void|stasis|strand)\b(?= (weapon|siphon|surge|holster|reserves|loader|dexterity|targeting|scavenger))/i.exec(name) : null;
+    const em = isMod ? /\b(kinetic|arc|solar|void|stasis|strand)\b(?= (weapon|siphon|surge|holster|reserves|loader|dexterity|targeting|scavenger))/i.exec(name)
+      : /\b(kinetic|arc|solar|void|stasis|strand) weapons?\b/i.exec(t);
     // "Primary Ammo Weapons" sí es lo que pide, también en un bono de set (Primary Honing)
-    const am = (p.pc ? /\b(primary|special|heavy)\b(?= ammo)/i.exec(name) : null) || /\b(primary|special|heavy) ammo weapons?\b/i.exec(t);
+    const am = (isMod ? /\b(primary|special|heavy)\b(?= ammo)/i.exec(name) : null) || /\b(primary|special|heavy) ammo weapons?\b/i.exec(t);
+    // "while your Void or Prismatic subclass is equipped": solo funciona con esa subclase
+    const sr = /\bwhile your ((?:arc|solar|void|stasis|strand|prismatic)(?:(?:, | or )(?:arc|solar|void|stasis|strand|prismatic))*) subclass is equipped/i.exec(t);
+    const subReq = sr ? sr[1].toLowerCase().split(/, | or /).map((w) => (w === 'prismatic' ? 'prismatic' : ELEM_EN[w])) : [];
+    // campeones que nombra (aturdir Sobrecarga, Imparable o Barrera)
+    const champ = isMod ? [] : ['overload', 'unstoppable', 'barrier'].filter((c) => new RegExp('\\b' + c + '\\b', 'i').test(t));
     // bonos que crecen con un stat de armadura ("based on your Weapons stat")
     const sc = /\bbased on your (weapons|health|class|grenade|super|melee) stat\b/i.exec(t);
     r = { eff, types, elem: em ? ELEM_EN[em[1].toLowerCase()] : 0, ammo: am ? { primary: 1, special: 2, heavy: 3 }[am[1].toLowerCase()] : 0,
-      scale: sc ? STAT_EN[sc[1].toLowerCase()] : 0 };
+      scale: sc ? STAT_EN[sc[1].toLowerCase()] : 0, subReq, champ };
     armCache.set(p, r);
     return r;
   }
@@ -291,7 +304,7 @@
     }
 
     // 9) Objetivo: habilidades y supervivencia
-    const armEff = (x, e) => x.slot === 'arm' && !x.prof.known && armInfo(x.p).eff.includes(e);
+    const armEff = (x, e) => (x.slot === 'arm' || x.slot === 'art') && !x.prof.known && armInfo(x.p).eff.includes(e);
     const energy = uniq(ps.filter((x) => x.prof.eff.some((e) => /_energy$/.test(e)) || armEff(x, 'ability_energy')));
     if ((k.habilidades || 0) >= 2) {
       if (energy.length) add('good', 'Objetivo', list(energy.map(name)) + (energy.length > 1 ? ' te devuelven' : ' te devuelve') + ' energía de habilidades.', 'juego', 'habilidades');
@@ -304,7 +317,7 @@
     }
 
     // 9b) Armadura: mods y bonos de set que piden un tipo de arma, un elemento o una munición
-    const arm = ps.filter((x) => x.slot === 'arm');
+    const arm = ps.filter((x) => x.slot === 'arm' || x.slot === 'art');
     const ws = weapons.filter(Boolean);
     for (const x of uniq(arm)) {
       const r = armInfo(x.p);
@@ -313,6 +326,15 @@
       const what = [r.types.length ? r.types.map((t) => WTYPE_ES[t]).join(' o ') : 'armas', r.elem ? 'de daño ' + ELEM_ES[r.elem] : '', r.ammo ? 'de ' + AMMO_ES[r.ammo] : ''].filter(Boolean).join(' ');
       if (ok.length) add('good', 'Sinergia', name(x) + ' mejora ' + what + ', y llevás ' + list(ok.map((w) => w.def.n + ' (' + w.es + ')')) + '.', 'desc');
       else add('warn', 'No encaja', name(x) + ' sirve para ' + what + ' y ninguna de tus armas lo es: no hace nada.', 'desc');
+    }
+    // 9a) Perks que solo funcionan con una subclase (del artefacto, sobre todo)
+    if (subDef) {
+      for (const x of uniq(arm)) {
+        const req = armInfo(x.p).subReq;
+        if (!req.length || req.includes(subDef.e) || /prism/i.test((subDef.en || '') + ' ' + subDef.n)) continue;
+        const es = req.map((e) => (e === 'prismatic' ? 'Prismática' : SUB_EL[e] || '?'));
+        add('warn', 'No encaja', name(x) + ' solo funciona con subclase ' + es.join(' o ') + ', y la tuya es ' + (subEl || subDef.n) + '.', 'desc');
+      }
     }
     // 9b2) Bonos y mods que crecen con un stat: conviene ponerle objetivo a ese stat
     for (const x of uniq(arm)) {
@@ -352,6 +374,12 @@
         if (elems.has(s)) add('good', 'Contexto', 'La actividad puede tener oleada ' + s + ': tu daño ' + s + ' recibe ese bonus, que se suma con potenciadores y debuffs.', 'court', 'jefe');
         else add('info', 'Contexto', 'La actividad puede tener oleada ' + s + ' y no llevás nada de ese elemento.', 'bungie');
       }
+      // piezas que nombran a los campeones que la actividad puede tener (perks del artefacto que aturden, por ejemplo)
+      const CH_ES = { barrier: 'Barrera', overload: 'Sobrecarga', unstoppable: 'Imparables' };
+      for (const x of uniq(arm)) {
+        const c = armInfo(x.p).champ.filter((y) => (info.champs || []).includes(y));
+        if (c.length) add('good', 'Contexto', name(x) + ' sirve contra campeones de ' + c.map((y) => CH_ES[y]).join(' y ') + ', que la actividad puede tener.', 'desc', 'limpieza');
+      }
       if ((info.champs || []).length) {
         const CH = { barrier: 'Barrera (perforar escudos)', overload: 'Sobrecarga (disrupción)', unstoppable: 'Imparable (aturdimiento)' };
         add('info', 'Contexto', 'Puede tener campeones ' + info.champs.map((c) => CH[c]).join(', ') + '. Revisá qué de tu build aturde a cada uno.', 'bungie');
@@ -383,9 +411,9 @@
       }
     }
 
-    for (const x of uniq(ps.filter((y) => y.slot === 'arm'))) {
+    for (const x of uniq(ps.filter((y) => y.slot === 'arm' || y.slot === 'art'))) {
       const r = armInfo(x.p);
-      if (!x.prof.known && !x.prof.detected && !r.eff.length && !r.types.length && !r.elem && !r.ammo && !r.scale) unknown.push(x.p.n + ' (' + x.slotEs + ')');
+      if (!x.prof.known && !x.prof.detected && !r.eff.length && !r.types.length && !r.elem && !r.ammo && !r.scale && !r.subReq.length && !r.champ.length) unknown.push(x.p.n + ' (' + x.slotEs + ')');
     }
 
     // Números de la comunidad por arma: los perks de daño se multiplican entre sí (1 + bonus) × (1 + bonus) − 1
@@ -469,7 +497,8 @@
   }
 
   const cloneArm = (a) => a && { cls: a.cls, exoBucket: a.exoBucket, goal: a.goal, set: Object.assign({}, a.set), mods: Object.fromEntries(Object.entries(a.mods || {}).map(([b, s]) => [b, Object.assign({}, s)])) };
-  const cloneBuild = (b) => ({ sub: b.sub && { item: b.sub.item, sel: Object.assign({}, b.sub.sel) }, exo: b.exo && { item: b.exo.item, sel: {} }, w: (b.w || []).map((w) => w && { item: w.item, sel: Object.assign({}, w.sel) }), arm: cloneArm(b.arm) });
+  const cloneArt = (a) => a && { h: a.h, sel: Object.assign({}, a.sel) };
+  const cloneBuild = (b) => ({ sub: b.sub && { item: b.sub.item, sel: Object.assign({}, b.sub.sel) }, exo: b.exo && { item: b.exo.item, sel: {} }, w: (b.w || []).map((w) => w && { item: w.item, sel: Object.assign({}, w.sel) }), arm: cloneArm(b.arm), art: cloneArt(b.art) });
   const normSel = (item, sel) => { const o = {}; for (const [i, h] of Object.entries(sel)) if (!item.so[i] || item.so[i].p !== h) o[i] = h; return o; };
 
   /** Sugerencias con lo que ya está en la build (rápido: se calcula en vivo).
@@ -530,6 +559,8 @@
 
     // armadura: sets (una pieza, o 2 y 4 piezas del mismo set) y mods de cada pieza
     if (build.arm && App.d2arm) armSuggestions(defs, build, input, consider);
+    // artefacto: un perk por ranura y, aparte, probar los otros artefactos con sus mejores perks
+    if (App.d2art && input.artCands) artSuggestions(defs, build, input, consider);
 
     // las mejores primero; por arma y por subclase, una sola (la mejor) para no repetir variantes de lo mismo
     out.sort((a, b) => b.gain - a.gain || a.text.length - b.text.length);
@@ -539,7 +570,7 @@
     for (const s of out) {
       if (texts.has(s.text)) continue;   // el mismo cambio en otra ranura igual (dos fragmentos, dos ranuras de mod)
       texts.add(s.text);
-      const key = s.type === 'perks' ? 'w' + s.k : s.type === 'sub' ? 'sub' + s.i : s.type === 'set' || s.type === 'sets' ? 'set' : s.type === 'mod' ? 'mod' + s.b + ':' + s.i : 'exo';
+      const key = s.type === 'perks' ? 'w' + s.k : s.type === 'sub' ? 'sub' + s.i : s.type === 'set' || s.type === 'sets' ? 'set' : s.type === 'mod' ? 'mod' + s.b + ':' + s.i : s.type === 'art' ? 'art' + (s.h || 'x' + s.k) : s.type === 'artifact' ? 'artifact' : 'exo';
       if (seen.has(key)) continue;
       seen.add(key);
       top.push(s);
@@ -595,6 +626,59 @@
           consider({ type: 'mod', b, i: sk.i, h, text: 'En ' + A.slotEs(defs, b) + ': poné ' + defs.item[h].n + (cur && defs.item[cur] ? ' en lugar de ' + defs.item[cur].n : '') + '.' }, b2);
         }
       }
+    }
+  }
+
+  function artSuggestions(defs, build, input, consider) {
+    const AR = App.d2art;
+    const useful = input.artUseful || (() => true);
+    const N = (h) => (defs.item[h] || {}).n || '?';
+    const cur = build.art && AR.byHash(defs, build.art.h);
+    if (cur) {
+      const used = AR.chosen(defs, build.art);
+      // sacar un perk que no encaja (por ejemplo, uno que pide otra subclase)
+      for (const c of used) {
+        const b2 = cloneBuild(build);
+        delete b2.art.sel[c.k];
+        consider({ type: 'art', k: c.k, h: null, text: 'En el artefacto (ranura ' + (c.k + 1) + '): sacá ' + N(c.h) + '.' }, b2);
+      }
+      for (const h of cur.tiers.flat()) {
+        if (used.some((c) => c.h === h) || !useful(h)) continue;
+        const tier = AR.tierOf(cur, h);
+        // en una ranura vacía: la de menor tier que lo toma (deja libres las que toman perks más altos)
+        const free = cur.slots.map((m, i) => i).filter((i) => !used.some((c) => c.k === i) && cur.slots[i] >= tier).sort((a, b) => cur.slots[a] - cur.slots[b])[0];
+        const targets = free !== undefined ? [free] : used.filter((c) => cur.slots[c.k] >= tier).map((c) => c.k);
+        for (const k of targets) {
+          const here = used.find((c) => c.k === k);
+          const b2 = cloneBuild(build);
+          b2.art.sel[k] = h;
+          consider({ type: 'art', k, h, text: 'En el artefacto (ranura ' + (k + 1) + '): ' + (here ? 'cambiá ' + N(here.h) + ' por ' : 'poné ') + N(h) + '.' }, b2);
+        }
+      }
+    }
+    // otros artefactos: se llenan de a un perk por vez con el que más suma (cada perk en la primera ranura libre que lo toma)
+    for (const art of input.artCands) {
+      if (cur && art.h === cur.h) continue;
+      let sel = {}, bestScore = run({ defs, build: Object.assign(cloneBuild(build), { art: { h: art.h, sel } }), obj: input.obj, nums: input.nums }).score;
+      const perks = art.tiers.flat().filter(useful);
+      for (let step = 0; step < art.slots.length; step++) {
+        let pick = null;
+        for (const h of perks) {
+          if (Object.values(sel).includes(h)) continue;
+          const tier = AR.tierOf(art, h);
+          const k = art.slots.map((max, i) => i).filter((i) => sel[i] === undefined && art.slots[i] >= tier).sort((a, b) => art.slots[a] - art.slots[b])[0];
+          if (k === undefined) continue;
+          const sc = run({ defs, build: Object.assign(cloneBuild(build), { art: { h: art.h, sel: Object.assign({}, sel, { [k]: h }) } }), obj: input.obj, nums: input.nums }).score;
+          if (sc > bestScore + 0.01 && (!pick || sc > pick.sc)) pick = { k, h, sc };
+        }
+        if (!pick) break;
+        sel = Object.assign({}, sel, { [pick.k]: pick.h });
+        bestScore = pick.sc;
+      }
+      const names = Object.values(sel).map(N);
+      if (!names.length) continue;
+      const b2 = Object.assign(cloneBuild(build), { art: { h: art.h, sel } });
+      consider({ type: 'artifact', h: art.h, sel, text: (cur ? 'Cambiá el artefacto por ' : 'Usá el artefacto ') + art.n + ' con ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1]) + '.' }, b2);
     }
   }
 

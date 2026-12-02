@@ -11,7 +11,7 @@
 
   const BASE = 'https://www.bungie.net';
   const PLATFORM = BASE + '/Platform';
-  const MANIFEST_SCHEMA = 5;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
+  const MANIFEST_SCHEMA = 6;       // subir si cambia lo que se guarda de cada definición (fuerza a rehacerla)
   const SRC_API = ['bungie-api', 'API de Bungie'];
   const SRC_MANIFEST = ['bungie-manifest', 'Base de datos del juego (Bungie)'];
 

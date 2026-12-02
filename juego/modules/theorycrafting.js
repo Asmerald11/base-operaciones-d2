@@ -1,6 +1,6 @@
 /* =========================================================
    Theorycrafting — la biblioteca de Destiny 2 y un papel en blanco para armar builds
-   - Biblioteca: todas las armas, exóticos de armadura y sets de armadura del juego, con los perks que pueden salir en
+   - Biblioteca: todas las armas, exóticos de armadura, sets de armadura y artefactos del juego, con los perks que pueden salir en
      cada columna, stats base, bonos de set, números de la comunidad y de dónde sale cada uno. Búsqueda por nombre, tipo o perk.
    - Mesa de pruebas: armás una build con cualquier pieza del juego y se calculan diagnóstico y sugerencias.
    No usa tu cuenta de Bungie: la base de datos del juego es pública (solo hace falta la API Key).
@@ -19,7 +19,7 @@ App.register({
     const CAT_INTRINSIC = 3956125808;
 
     const saved = store.get('state', {});
-    const st = { tab: saved.tab === 'mesa' ? 'mesa' : 'biblioteca', kind: ['armor', 'sets'].includes(saved.kind) ? saved.kind : 'weapons', f: saved.f || {}, sort: saved.sort || 'name' };
+    const st = { tab: saved.tab === 'mesa' ? 'mesa' : 'biblioteca', kind: ['armor', 'sets', 'arts'].includes(saved.kind) ? saved.kind : 'weapons', f: saved.f || {}, sort: saved.sort || 'name' };
     const saveSt = () => store.set('state', { tab: st.tab, kind: st.kind, f: st.f, sort: st.sort });
     let defs = null, version = null, shown = PAGE, open = null, progress = null, error = null, outdated = false, index = null, mesaOff = null;
 
@@ -48,7 +48,7 @@ App.register({
       } else {
         if (B.stale()) {
           lines.push(el('div', null, el('strong', null, 'Hay que volver a bajar la biblioteca')));
-          lines.push(el('div', { class: 'small muted' }, 'La herramienta se actualizó y ahora usa datos que la biblioteca guardada no tiene (sets y mods de armadura). Tus builds no se pierden.'));
+          lines.push(el('div', { class: 'small muted' }, 'La herramienta se actualizó y ahora usa datos que la biblioteca guardada no tiene (en esta versión, los artefactos). Tus builds no se pierden.'));
         } else {
           lines.push(el('div', null, el('strong', null, 'La biblioteca del juego todavía no está en este navegador')));
           lines.push(el('div', { class: 'small muted' }, 'Se baja una sola vez (varias decenas de MB) y queda guardada. No usa tu cuenta de Bungie.'));
@@ -129,6 +129,11 @@ App.register({
         }
       }
       index.sets = [...sets.values()];
+      // artefactos: sus perks por tier
+      index.arts = App.d2art.list(defs).map((a) => {
+        const perks = a.tiers.flat().map((h) => D(h)).filter(Boolean);
+        return { h: 'art:' + a.h, art: a, d: { n: a.n, i: a.i, tier: 5, t: 'art' }, q: norm(a.n), qp: perks.map((p) => [p, norm([p.n, p.en || '', p.d, p.ed || ''].join(' '))]) };
+      });
     }
 
     function select(value, options, onchange, label) {
@@ -155,7 +160,9 @@ App.register({
       const out = [];
       for (const e of index[st.kind]) {
         const d = e.d;
-        if (st.kind === 'sets') {
+        if (st.kind === 'arts') {
+          // sin filtros extra
+        } else if (st.kind === 'sets') {
           if (f.cls !== undefined && f.cls !== '' && !e.byCls[f.cls]) continue;
         } else if (st.kind === 'weapons') {
           if (f.slot && String(d.b) !== String(f.slot)) continue;
@@ -194,12 +201,12 @@ App.register({
         return;
       }
       if (!index) prepare();
-      if (st.kind === 'sets' && !index.sets.length) st.kind = 'weapons';
+      if ((st.kind === 'sets' && !index.sets.length) || (st.kind === 'arts' && !index.arts.length)) st.kind = 'weapons';
       const f = st.f;
-      const search = el('input', { type: 'search', class: 'tc-search', placeholder: st.kind === 'weapons' ? 'Nombre, tipo o perks (ej: frenzy incandescent)' : st.kind === 'sets' ? 'Nombre o bono (ej: grenade)' : 'Nombre o perk', title: 'Buscá por nombre, tipo de arma o perks que pueden salir; varias palabras = tiene que cumplir todas', value: f.q || '', 'aria-label': 'Buscar en la biblioteca' });
+      const search = el('input', { type: 'search', class: 'tc-search', placeholder: st.kind === 'weapons' ? 'Nombre, tipo o perks (ej: frenzy incandescent)' : st.kind === 'sets' ? 'Nombre o bono (ej: grenade)' : st.kind === 'arts' ? 'Nombre o perk (ej: radiant, overload)' : 'Nombre o perk', title: 'Buscá por nombre, tipo de arma o perks que pueden salir; varias palabras = tiene que cumplir todas', value: f.q || '', 'aria-label': 'Buscar en la biblioteca' });
       let t = null;
       search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => setF('q', search.value.trim()), 180); });
-      const kinds = el('div', { class: 'row tc-kinds' }, [['weapons', 'Armas (' + index.weapons.length + ')'], ['armor', 'Exóticos de armadura (' + index.armor.length + ')'], index.sets.length ? ['sets', 'Sets de armadura (' + index.sets.length + ')'] : null].filter(Boolean).map(([k, label]) =>
+      const kinds = el('div', { class: 'row tc-kinds' }, [['weapons', 'Armas (' + index.weapons.length + ')'], ['armor', 'Exóticos de armadura (' + index.armor.length + ')'], index.sets.length ? ['sets', 'Sets de armadura (' + index.sets.length + ')'] : null, index.arts.length ? ['arts', 'Artefactos (' + index.arts.length + ')'] : null].filter(Boolean).map(([k, label]) =>
         el('button', { class: 'btn btn-sm' + (st.kind === k ? ' btn-primary' : ' btn-ghost'), 'aria-pressed': st.kind === k ? 'true' : 'false', onclick: () => { st.kind = k; saveSt(); shown = PAGE; open = null; drawBody(); } }, label)));
       let filters;
       if (st.kind === 'weapons') {
@@ -212,6 +219,8 @@ App.register({
           select(f.tier || '', [['', 'Rareza'], ['6', 'Exóticas'], ['5', 'Legendarias']], (v) => setF('tier', v), 'Rareza'),
           select(st.sort, [['name', 'Nombre'], ['type', 'Tipo'], ['tier', 'Rareza']], (v) => { st.sort = v; saveSt(); shown = PAGE; drawList(); }, 'Ordenar')
         ];
+      } else if (st.kind === 'arts') {
+        filters = [];
       } else if (st.kind === 'sets') {
         filters = [select(f.cls === undefined ? '' : f.cls, [['', 'Clase'], ...CAT.CLASS_ES.map((n, i) => [String(i), n])], (v) => setF('cls', v), 'Clase')];
       } else {
@@ -274,7 +283,30 @@ App.register({
           } }, '🧪 Usar en la mesa (4 piezas)')));
     }
 
+    function artRow(e, hit) {
+      const { d, art } = e;
+      const isOpen = open === e.h;
+      const third = hit.length ? 'Perk: ' + [...new Set(hit.map((p) => p.n))].join(', ') : art.tiers.map((t, i) => 'Tier ' + (i + 1) + ': ' + t.length + ' perks').join(' · ');
+      return el('div', { class: 'tc-item tier-5' + (isOpen ? ' open' : '') },
+        el('button', { class: 'tc-row', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { open = isOpen ? null : e.h; drawList(); } },
+          el('span', { class: 'tc-icon-wrap' }, UI.icon(d.i, 'tc-icon', d.n)),
+          el('span', { class: 'tc-main' },
+            el('span', { class: 'tc-name' }, el('span', null, d.n)),
+            el('span', { class: 'tc-sub' }, 'Artefacto · ' + art.slots.length + ' ranuras'),
+            el('span', { class: 'tc-perks' + (hit.length ? ' tc-hit' : '') }, third))),
+        isOpen ? el('div', { class: 'tc-detail' },
+          art.fl ? el('p', { class: 'muted small' }, art.fl) : null,
+          el('div', { class: 'tc-sockets' }, art.tiers.map((t, i) => el('div', { class: 'tc-cat' },
+            el('div', { class: 'stat-label tc-cat-name' }, 'Tier ' + (i + 1) + ' · ranuras ' + art.slots.map((m, k) => (m >= i + 1 ? k + 1 : null)).filter(Boolean).join(', ')),
+            el('div', { class: 'tc-socket' }, t.map((h) => UI.chip(defs, D(h), {})))))),
+          el('div', { class: 'tc-detail-foot row' },
+            el('button', { class: 'btn btn-sm btn-primary', onclick: () => {
+              if (App.d2mesa.useArt(store, defs, art.h)) { st.tab = 'mesa'; saveSt(); drawBody(); app.toast(d.n + ' en la mesa de pruebas.', 'ok'); }
+            } }, '🧪 Usar en la mesa'))) : null);
+    }
+
     function row(e, hit) {
+      if (e.art) return artRow(e, hit);
       if (e.set) return setRow(e, hit);
       const { d } = e;
       const weapon = d.t === 3;

@@ -202,3 +202,9 @@
   .ms-plan-t { display: block; overflow-x: auto; }
   .ms-arm-head > strong { min-width: 0; flex-basis: 100%; }
 }
+
+/* ---------- Artefacto (mesa) ---------- */
+.ms-art-slot { min-width: 4.2em; color: var(--accent); }
+.ms-art-tier { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; }
+.ms-art-tier > .stat-label { min-width: 3.6em; }
+.ms-art-fl { font-style: italic; }

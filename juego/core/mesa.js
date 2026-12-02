@@ -2,7 +2,7 @@
    Mesa de pruebas (pestaña de Theorycrafting): un papel en blanco con todo el juego
    Elegís clase, subclase con cualquier aspecto y fragmento, cualquier exótico de armadura y cualquier arma
    con cualquier perk de los que pueden salir, la armadura legendaria (sets con sus bonos, mods y un objetivo de stats
-   con el plan de piezas para llegar), y el objetivo: dónde (mazmorra o raid y dificultad, con sus
+   con el plan de piezas para llegar), el artefacto con sus siete perks, y el objetivo: dónde (mazmorra o raid y dificultad, con sus
    campeones y modificadores posibles), qué rol y cuánto pesa cada cosa. El diagnóstico (evaluador.js), los
    números de la comunidad, las sugerencias y Optimizar se recalculan con cada cambio. No usa tu cuenta.
    ========================================================= */
@@ -22,7 +22,7 @@
   const SUB_ELEM = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const blankObj = () => ({ ctx: '', varH: '', rol: 'jefe', k: Object.assign({}, ROLES[0][2]) });
   const blankArm = () => ({ set: {}, mods: {}, goal: {} });
-  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], arm: blankArm(), obj: blankObj() });
+  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], arm: blankArm(), art: null, obj: blankObj() });
 
   /* ---------- Actividades: contexto, campeones y modificadores ---------- */
   function modText(m) { return [m.en, m.ed, m.n, m.d].filter(Boolean).join(' '); }
@@ -113,6 +113,16 @@
       if (d.cls !== st.cls) { st.cls = d.cls; st.sub = null; st.arm = blankArm(); }
       st.exo = 'v:' + hash;
     } else return false;
+    store.set('mesa', st);
+    return true;
+  }
+
+  /** "Usar en la mesa" de un artefacto: lo pone con las ranuras vacías (o deja los perks si es el mismo) */
+  function useArt(store, defs, h) {
+    if (!App.d2art.byHash(defs, h)) return false;
+    const st = Object.assign(blank(), store.get('mesa', null) || {});
+    if (st.v !== 2) Object.assign(st, blank());
+    if (!st.art || String(st.art.h) !== String(h)) st.art = { h: +h, sel: {} };
     store.set('mesa', st);
     return true;
   }
@@ -294,6 +304,7 @@
         exoItem ? [itemHead(exoItem), el('div', { class: 'tc-sockets' }, sockets({ sel: {} }, exoItem, { readonly: true }))] : null));
       parts.push(armorSection(exoItem));
       parts.push(statSection());
+      parts.push(artSection());
       CAT.WEAPON_SLOTS.forEach((b, k) => {
         const slot = st.w && st.w[k];
         const item = slot && getItem(slot.id);
@@ -451,6 +462,38 @@
       app.toast('Mods de stat puestos.', 'ok');
     }
 
+    /* ---- artefacto: uno de los siete, con un perk en cada ranura (◆ tier 1, ◆◆ hasta tier 2, ◆◆◆ cualquiera) ---- */
+    function artSection() {
+      const AR = App.d2art;
+      const arts = AR.list(defs);
+      const art = st.art && AR.byHash(defs, st.art.h);
+      const control = select(art ? art.h : '', [['', arts.length ? '— sin artefacto —' : 'No hay artefactos en la biblioteca'], ...arts.map((a) => [a.h, a.n])], (v) => { st.art = v ? { h: Number(v), sel: {} } : null; save(); draw(); }, 'Artefacto');
+      if (!art) return section('Artefacto', control, el('p', { class: 'muted small' }, arts.length ? 'Elegí uno de los artefactos: se usa uno por vez, con siete perks.' : 'La biblioteca no trae artefactos: volvé a bajarla.'));
+      const used = AR.chosen(defs, st.art);
+      const rows = art.slots.map((max, k) => {
+        const cur = used.find((c) => c.k === k);
+        const key = 'art:' + k;
+        const open = expanded.has(key);
+        const opts = AR.slotOptions(art, k).filter((h) => !cur || h !== cur.h);
+        const set = (h) => () => { if (h) st.art.sel[k] = h; else delete st.art.sel[k]; expanded.delete(key); save(); draw(); };
+        const row = [el('span', { class: 'stat-label ms-art-slot', title: 'Toma perks de tier ' + (max === 1 ? '1' : '1 a ' + max) }, (k + 1) + ' ' + '◆'.repeat(max)),
+          cur ? UI.chip(defs, cur.p, { active: true, note: 'Tier ' + AR.tierOf(art, cur.h) }) : el('span', { class: 'muted small ms-mod-empty' }, 'vacía'),
+          el('button', { type: 'button', class: 'btn btn-ghost btn-sm ms-more', 'aria-expanded': open ? 'true' : 'false', 'aria-label': (open ? 'Cerrar' : 'Elegir') + ' perk de la ranura ' + (k + 1), onclick: () => { if (open) expanded.delete(key); else expanded.add(key); drawBuild(); } }, open ? 'Cerrar' : cur ? 'Cambiar' : 'Elegir (' + opts.length + ')')];
+        if (cur) row.push(el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Sacar el perk de la ranura ' + (k + 1), onclick: set(null) }, '✕'));
+        if (open) {
+          row.push(el('div', { class: 'ms-mod-opts' }, art.tiers.slice(0, max).map((tier, ti) => el('div', { class: 'ms-art-tier' },
+            el('span', { class: 'stat-label' }, 'Tier ' + (ti + 1)),
+            tier.filter((h) => !cur || h !== cur.h).map((h) => UI.chip(defs, D(h), { onclick: set(h), disabled: used.some((c) => c.h === h), note: used.some((c) => c.h === h) ? 'Ya está en otra ranura' : '' }))))));
+        }
+        return el('div', { class: 'tc-socket ms-mod' }, row);
+      });
+      return section('Artefacto', control, [
+        el('div', { class: 'ms-item-head' }, el('span', { class: 'tc-icon-wrap' }, UI.icon(art.i, 'tc-icon', art.n)),
+          el('div', { class: 'tc-main' }, el('span', { class: 'tc-name' }, art.n), art.fl ? el('span', { class: 'tc-sub ms-art-fl' }, art.fl) : null)),
+        el('p', { class: 'muted small' }, 'Se usa un artefacto por vez. Ranuras 1–2: tier 1; 3–5: hasta tier 2; 6–7: cualquier tier. Un perk no se repite. Los artefactos no funcionan en Competitivo ni en Pruebas de Osiris.'),
+        ...rows]);
+    }
+
     /* ---- objetivo y resumen ---- */
     function currentAct() {
       const g = actGroups.find((x) => x.id === st.obj.ctx);
@@ -510,6 +553,7 @@
       (st.w || []).forEach((w) => add(w, w && getItem(w.id)));
       for (const a of A.activeSets(defs, st.cls, armSets())) for (const pk of a.active) list.push(pk.p);
       for (const sel of Object.values(st.arm.mods || {})) for (const h of Object.values(sel || {})) { const p = D(h); if (p && p.n && !A.isEmptyPlug(p) && !A.statOf(p)) list.push(p); }
+      for (const c of App.d2art.chosen(defs, st.art)) if (c.p && c.p.n) list.push(c.p);
       return list;
     }
 
@@ -626,6 +670,8 @@
       else if (sg.type === 'set') st.arm.set[sg.b] = sg.h;
       else if (sg.type === 'sets') Object.assign(st.arm.set, sg.map);
       else if (sg.type === 'mod') st.arm.mods[sg.b] = Object.assign({}, st.arm.mods[sg.b] || {}, { [sg.i]: sg.h });
+      else if (sg.type === 'art') { if (sg.h) st.art.sel[sg.k] = sg.h; else delete st.art.sel[sg.k]; }
+      else if (sg.type === 'artifact') st.art = { h: sg.h, sel: Object.assign({}, sg.sel) };
     }
 
     /* ---- entradas del diagnóstico y de la búsqueda ---- */
@@ -635,7 +681,8 @@
       return {
         defs,
         build: { sub: sub ? { item: sub, sel: Object.assign({}, st.sub.sel || {}) } : null, exo: getItem(st.exo) ? { item: getItem(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref),
-          arm: { cls: st.cls, exoBucket: exoBucket(), goal: Object.assign({}, st.arm.goal), set: armSets(), mods: Object.fromEntries(Object.entries(st.arm.mods || {}).map(([b, x]) => [b, Object.assign({}, x)])) } },
+          arm: { cls: st.cls, exoBucket: exoBucket(), goal: Object.assign({}, st.arm.goal), set: armSets(), mods: Object.fromEntries(Object.entries(st.arm.mods || {}).map(([b, x]) => [b, Object.assign({}, x)])) },
+          art: st.art ? { h: st.art.h, sel: Object.assign({}, st.art.sel || {}) } : null },
         obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
         nums: (App.d2comp.cached() || {}).perks || null
       };
@@ -649,6 +696,8 @@
       // en cada arma solo se prueban los perks que el diagnóstico sabe evaluar: los demás no cambian el puntaje
       // mods de armadura: solo los que piden un arma, elemento o munición, o que hacen algo que el diagnóstico reconoce
       input.armUseful = (h) => { const p = D(h); if (!p) return false; const r = App.d2eval.armInfo(p), pr = App.d2eval.profile(p); return !!(r.eff.length || r.types.length || r.elem || r.ammo || r.scale || pr.known || pr.mentions.length || pr.grantsRadiant || pr.appliesWeaken); };
+      input.artUseful = (h) => { const p = D(h); if (!p) return false; const r = App.d2eval.armInfo(p), pr = App.d2eval.profile(p); return !!(r.eff.length || r.types.length || r.elem || r.ammo || r.scale || r.subReq.length || r.champ.length || pr.known || pr.mentions.length || pr.grantsRadiant || pr.appliesWeaken); };
+      input.artCands = App.d2art.list(defs);
       input.useful = (h) => { const p = D(h); if (!p) return false; const pr = App.d2eval.profile(p); return pr.known || pr.detected || !!(input.nums && p.en && input.nums[norm(p.en)]); };
       return input;
     }
@@ -729,5 +778,5 @@
     return () => { offComp(); sugToken++; optRun++; };
   }
 
-  App.d2mesa = { render, readMods, groups, migrate, use, useSet };
+  App.d2mesa = { render, readMods, groups, migrate, use, useSet, useArt };
 })();

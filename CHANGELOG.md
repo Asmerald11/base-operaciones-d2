@@ -4,6 +4,40 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.8 — 02/12/2026
+- **Artefacto en la mesa de pruebas**, con el sistema de Artefactos 2.0 de Monument of Triumph:
+  - elegís uno de los artefactos (se usa uno por vez);
+  - ponés un perk en cada una de sus siete ranuras: 1–2 tier 1 (◆), 3–5 hasta tier 2 (◆◆), 6–7 cualquier tier (◆◆◆);
+  - cada ranura muestra solo lo que puede llevar, y un perk que ya está en otra ranura aparece deshabilitado.
+- **El diagnóstico evalúa los perks del artefacto**, igual que a los bonos de set y los mods:
+  - si piden otra subclase ("solo con Vacío o Prismática");
+  - si piden armas de un elemento o tipo que llevás o no llevás;
+  - si sirven contra los campeones que la actividad puede tener;
+  - si dan Radiante y se pisan con otra fuente;
+  - si devuelven energía o te curan.
+  
+  Lo que no reconoce queda "sin evaluar".
+- **Sugerencias y Optimizar:**
+  - ponen un perk en la primera ranura libre que lo toma;
+  - proponen sacar un perk que no encaja;
+  - prueban los otros artefactos, cada uno llenado con los perks que más suman ("Usá el artefacto X con A, B y C").
+- **Biblioteca: Artefactos**, con búsqueda por perk ("overload", "radiant"), los perks de cada tier con las ranuras que los toman y **🧪 Usar en la mesa**.
+- **Cómo se lee el artefacto:** cada ranura de perks del artefacto tiene un plug set, y cada plug set nuevo, en el orden de las ranuras, suma un tier. Es el mismo criterio que usa Loopsmith. Los artefactos viejos sin ranuras quedan afuera. Hace falta **volver a bajar la biblioteca** (la pantalla lo avisa).
+- Cómo se probó:
+  - **Prueba del motor (+11 casos):**
+    - dos artefactos, y el viejo queda afuera;
+    - tier máximo por ranura y opciones 7/14/21;
+    - ni un perk de tier 3 en la ranura 1 ni un repetido cuentan;
+    - perk que pide Vacío con subclase Solar, perk contra Sobrecarga con campeones en la actividad, Radiante que se pisa, perk de armas Solar con lanzacohetes Solar, perk desconocido;
+    - sugerencias de perks y de artefacto.
+  - **En el navegador:**
+    - la biblioteca de artefactos y Usar en la mesa;
+    - las opciones de cada ranura y el perk repetido deshabilitado;
+    - los avisos con la subclase y con campeones;
+    - Optimizar, que saca el perk que no encaja y llena ranuras;
+    - recarga, propuesta sin artefacto, aviso de biblioteca vieja y celular sin desborde.
+  - Las pruebas anteriores siguen pasando.
+
 ## 0.3.7 — 02/12/2026
 - **Bonos de set que piden una munición o crecen con un stat.** Ejemplo: Primary Honing (Iron Battalion) mejora las armas de munición primaria y hace más daño según tu stat de Armas. Antes quedaba "sin evaluar"; ahora el diagnóstico:
   - marca sinergia si llevás un arma primaria, y aviso si no llevás ninguna;
