@@ -32,6 +32,12 @@ function slimItem(d) {
     // para usar ítems que no tenés: qué puede tener cada ranura (armas legendarias y exóticas, armaduras exóticas)
     if ((t === 3 && tier >= 5) || (t === 2 && tier === 6)) {
       v.so = socketPools(so);
+      // stats base del arma (los valores que muestra el juego antes de perks y obra maestra)
+      if (t === 3 && d.stats && d.stats.stats) {
+        const bs = {};
+        for (const x of Object.values(d.stats.stats)) if (x && x.value) bs[x.statHash] = x.value;
+        v.bs = bs;
+      }
       v.rp = v.so.some((e) => e[1]) ? 1 : 0;           // tiene perks aleatorios (se sigue consiguiendo con rolls)
       if (d.collectibleHash) v.coll = d.collectibleHash;
     }

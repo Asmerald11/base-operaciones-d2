@@ -10,11 +10,11 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 
 - **Inicio**: resumen, estado de las fuentes de datos y cómo agregar módulos.
 - **Notas**: notas con etiquetas y búsqueda.
-- **Theorycrafting**: tu inventario leído de Bungie (armas y armaduras con perks, mods y stats reales), con búsqueda, filtros y detalle. Solo lectura.
-  - **Mesa de pruebas**: armás una build completa (subclase con aspectos y fragmentos, exótico, tres armas con sus perks) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Builds guardadas.
+- **Theorycrafting**: una hoja en blanco con todo el juego a mano. No usa tu cuenta de Bungie.
+  - **Biblioteca**: todas las armas y exóticos de armadura del juego, con todos los perks que pueden salir en cada columna, stats base y de dónde se consiguen. Búsqueda por nombre, tipo o perks ("frenzy incandescent"), filtros y botón **Usar en la mesa**. Catálogo en `juego/core/catalogo.js`.
+  - **Mesa de pruebas**: armás una build desde cero (clase, subclase con súper, aspectos y fragmentos, exótico de armadura, tres armas con los perks que elijas) y elegís el objetivo (mazmorra o raid con sus campeones y modificadores, rol y perillas). Stats de cada arma con los perks elegidos. Builds guardadas.
   - **Diagnóstico en vivo**: sinergias, piezas que se pisan, redundancias, perks que no encajan con el arma o el objetivo, oleadas y cambios de stats. Cada aviso dice por qué y de dónde sale la regla. Base de conocimiento en `juego/core/conocimiento.js`, reglas en `juego/core/evaluador.js`.
-  - **Mejoras posibles**: prueba combinaciones de perks, aspectos y fragmentos, otros exóticos y armas de todo tu inventario, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar.
-  - **Ítems que no tenés**: interruptor para usar armas y exóticos de todo el juego (con todos los perks que pueden salir y de dónde se consiguen) y aspectos y fragmentos sin desbloquear. Las sugerencias también buscan ahí. Botón **Optimizar** con Deshacer. Catálogo en `juego/core/catalogo.js`.
+  - **Mejoras posibles**: prueba combinaciones de perks, aspectos, fragmentos, exóticos y armas de todo el juego, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar. Botón **Optimizar** con Deshacer.
   - **Números de la comunidad**: porcentajes de daño de cada perk leídos en vivo del Destiny Data Compendium (hoja "Weapon Perks"), total multiplicado por arma y puntaje ponderado por daño. Lector en `juego/core/compendio.js`.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
@@ -27,7 +27,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 | `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
 | `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
 | `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
-| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (Bungie, inventario, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (biblioteca de Bungie, catálogo, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
 | `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
 
 El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,
@@ -47,11 +47,9 @@ Todavía no hace falta: ningún módulo de D2 baja datos externos. Cuando haga f
 
 ## Bungie
 
-- Aplicación registrada en bungie.net/en/Application: tipo **Public**, permiso *Read your Destiny 2 information*,
-  Redirect URL `https://asmerald11.github.io/base-operaciones-d2/` y Origin Header `https://asmerald11.github.io`.
-- La API Key y el client_id están en `juego/juego.js` (`App.juego.bungie`). En una aplicación Public son públicos por diseño: no hay contraseña secreta.
-- Un cliente Public no recibe token de refresco: la sesión dura una hora. Los datos sincronizados quedan guardados.
-- La base de datos del juego (manifest) se baja de Bungie y se guarda en el navegador; no se copia al repo.
+- Solo se usa la base de datos pública del juego (manifest): no hay inicio de sesión ni se lee ninguna cuenta.
+- La API Key está en `juego/juego.js` (`App.juego.bungie`). Es pública por diseño; Bungie solo controla que el pedido venga de `https://asmerald11.github.io` (Origin Header de la aplicación en bungie.net/en/Application).
+- La biblioteca se baja una vez desde Theorycrafting y se guarda en el navegador (IndexedDB); no se copia al repo. Una vez por día la herramienta consulta si Bungie publicó otra versión y ofrece actualizarla.
 
 ## Destiny Data Compendium
 

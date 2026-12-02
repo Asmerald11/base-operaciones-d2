@@ -7,12 +7,11 @@ App.juego = {
   id: 'd2',
   nombre: 'Destiny 2',
 
-  /* Aplicación registrada en bungie.net/en/Application (tipo "Public", permiso de solo lectura).
-     Estos dos datos son públicos por diseño: una aplicación "Public" no tiene contraseña secreta.
+  /* Aplicación registrada en bungie.net/en/Application. Solo se usa la API Key para bajar la base de datos
+     del juego (es pública: no se inicia sesión ni se lee tu cuenta). La API Key es pública por diseño.
      idioma: el de los nombres de ítems y perks ('es-mx', 'es' o 'en'). */
   bungie: {
     apiKey: '7b4384ebe97b4242b97141d80a37fc83',
-    clientId: '57246',
     idioma: 'es-mx'
   },
 

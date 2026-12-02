@@ -496,7 +496,7 @@
               : Object.values(bestSel).map(N);
             const list = perks.length <= 1 ? perks.join('') : perks.slice(0, -1).join(', ') + ' y ' + perks[perks.length - 1];
             best[k] = Object.assign({ type: 'weapon', k, id: it.id, virtual: !!it.virtual, sel: bestSel, gain, score: bestR.score,
-              text: (it.virtual ? 'Conseguí ' : 'Usá ') + N(it.h) + ' como ' + SLOT_ES[k] + (build.w[k] && build.w[k].item ? ' en lugar de ' + N(build.w[k].item.h) : '') + (list ? ', con ' + list : '') + '.' }, diff(base, bestR));
+              text: 'Usá ' + N(it.h) + ' como ' + SLOT_ES[k] + (build.w[k] && build.w[k].item ? ' en lugar de ' + N(build.w[k].item.h) : '') + (list ? ', con ' + list : '') + '.' }, diff(base, bestR));
           }
         }
         if (onProgress) onProgress(done, total);

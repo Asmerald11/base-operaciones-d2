@@ -4,6 +4,22 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.5 — 01/12/2026
+- **Theorycrafting ya no usa tu cuenta de Bungie.** Ahora es una hoja en blanco con todo el juego disponible:
+  - **📚 Biblioteca:** todas las armas y exóticos de armadura del juego. Cada uno muestra sus stats base, todos los perks que pueden salir en cada columna (solo los que todavía salen) y de dónde se consigue. Se busca por nombre, tipo o perks: "frenzy incandescent" muestra las armas que pueden tener los dos. Filtros por ranura, tipo, elemento, rareza, clase y ranura de armadura. **🧪 Usar en la mesa** la lleva a la mesa de pruebas.
+  - **🧪 Mesa de pruebas en blanco:** elegís clase, subclase (con todos los aspectos y fragmentos), exótico y tres armas buscando en la biblioteca, y cada arma con los perks que quieras de su lista. Nuevo: stats del arma con los perks elegidos (aproximado, con la diferencia contra la base).
+  - Diagnóstico, números del Compendium, sugerencias y **Optimizar** trabajan sobre todo el juego. Las sugerencias dicen "Usá X…" y de dónde sale.
+- **La biblioteca se baja una vez** con el botón "⬇ Bajar la biblioteca" (base de datos pública de Bungie, solo con la API Key) y queda guardada. Una vez por día se consulta si hay versión nueva y aparece "↻ Actualizar la biblioteca".
+- **Se sacaron** el inicio de sesión, la sincronización del inventario y el interruptor "Incluir ítems que no tengo". Al abrir, se borran la sesión vieja y el inventario guardado.
+- **Builds viejas:** se convierten solas. Cada arma pasa a ser la del juego con los mismos perks que tenía elegidos; la clase se conserva.
+- Corrección: el progreso de la descarga a veces no se veía porque el primer aviso llegaba antes de que la pantalla supiera que estaba bajando.
+- Cómo se probó:
+  - Contra el Bungie de prueba: la primera descarga no pide nada de la cuenta (ni inicio de sesión, ni perfil, ni encabezado Authorization).
+  - Biblioteca: búsqueda por perks, filtros, detalle con stats y fuente, un perk retirado que no aparece, Usar en la mesa (el lanzacohetes va a armas de poder; un exótico de otra clase cambia la clase).
+  - Mesa: subclases y exóticos por clase, fragmentos, buscador de armas, stats que cambian al cambiar el cañón, sugerencias, Optimizar (de -3 a +12,5), números del Compendium, builds guardadas y recarga de la página sin volver a bajar nada.
+  - Conversión de una mesa y una build de la 0.3.4. Fallas: mantenimiento, API Key que Bungie no reconoce, tabla borrada (con aviso de fuentes) y versión nueva publicada.
+  - Pruebas del motor (lector, reglas, sugerencias, Compendium, rendimiento) y de Rutina. En celular no hay desborde.
+
 ## 0.3.4 — 01/12/2026
 - **Ítems que no tenés en la mesa de pruebas.** Interruptor **"Incluir ítems que no tengo"**:
   - **Armas de todo el juego:** cada ranura tiene un buscador (por nombre o tipo) con tus armas primero y después las del juego. Cada arma que no tenés trae todos los perks que pueden salir en cada columna (solo los que todavía salen) y **de dónde se consigue**.

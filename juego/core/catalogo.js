@@ -1,8 +1,8 @@
 /* =========================================================
-   Catálogo de todo el juego (para usar en la mesa de pruebas ítems que no tenés)
-   Arma "ítems virtuales" a partir de la base de datos del juego: cada ranura con todos los perks que pueden
-   salir (plug sets de Bungie, solo los que todavía pueden salir) y de dónde sale el ítem (collectibles).
-   Un ítem virtual tiene id "v:<hash>" y se comporta como uno del inventario, sin poder ni stats propios.
+   Catálogo de todo el juego (la biblioteca de Theorycrafting)
+   Arma "ítems" a partir de la base de datos del juego: cada ranura con todos los perks que pueden salir
+   (plug sets de Bungie, solo los que todavía pueden salir) y de dónde sale el ítem (collectibles).
+   Cada ítem tiene id "v:<hash>". Armas legendarias con perks aleatorios y exóticas, exóticos de armadura y subclases.
    ========================================================= */
 (function () {
   'use strict';
@@ -54,7 +54,7 @@
     });
   }
 
-  // Listas por ranura y por clase: armas legendarias con perks aleatorios y exóticas; armaduras exóticas.
+  // Listas por ranura y por clase: armas legendarias con perks aleatorios y exóticas; armaduras exóticas; subclases.
   // Si hay varias versiones con el mismo nombre (reediciones), queda la de más perks posibles.
   function lists(defs) {
     if (listCache && listCache.defs === defs) return listCache;
@@ -62,29 +62,36 @@
     const size = (d) => (d.so || []).reduce((a, e) => a + pool(defs, e).length, 0);
     for (const [h, d] of Object.entries(defs.item)) {
       if (!d.n || !d.so) continue;
-      const ok = (d.t === 3 && (d.tier === 6 || d.rp)) || (d.t === 2 && d.tier === 6);
+      const ok = (d.t === 3 && (d.tier === 6 || d.rp)) || (d.t === 2 && d.tier === 6) || (d.t === 16 && d.cls < 3);
       if (!ok) continue;
       const key = d.t + '|' + d.b + '|' + d.cls + '|' + d.n;
       const prev = byName.get(key);
       if (!prev || size(d) > size(defs.item[prev])) byName.set(key, h);
     }
-    const weapons = {}, exotics = {};
+    const weapons = {}, exotics = {}, subclasses = {};
     for (const h of byName.values()) {
       const d = defs.item[h];
       if (d.t === 3) (weapons[d.b] = weapons[d.b] || []).push(+h);
+      else if (d.t === 16) { if (size(d)) (subclasses[d.cls] = subclasses[d.cls] || []).push(+h); }
       else (exotics[d.cls] = exotics[d.cls] || []).push(+h);
     }
     const byN = (a, b) => defs.item[a].n.localeCompare(defs.item[b].n, 'es');
-    Object.values(weapons).forEach((l) => l.sort(byN));
-    Object.values(exotics).forEach((l) => l.sort(byN));
-    listCache = { defs, weapons, exotics };
+    [weapons, exotics, subclasses].forEach((g) => Object.values(g).forEach((l) => l.sort(byN)));
+    listCache = { defs, weapons, exotics, subclasses };
     return listCache;
   }
 
+  // Ranuras en el orden del juego y clases
+  const WEAPON_SLOTS = [1498876634, 2465295065, 953998645];                       // cinética, energía, poder
+  const ARMOR_SLOTS = [3448274439, 3551918588, 14239492, 20886954, 1585787867];  // casco, guanteletes, pecho, piernas, objeto de clase
+  const CLASS_ES = ['Titán', 'Cazador', 'Hechicero'];
+
   App.d2cat = {
+    WEAPON_SLOTS, ARMOR_SLOTS, CLASS_ES,
     pool, virtual, fullSubclass,
     weapons: (defs, bucket) => lists(defs).weapons[bucket] || [],
     exotics: (defs, cls) => lists(defs).exotics[cls] || [],
+    subclasses: (defs, cls) => lists(defs).subclasses[cls] || [],
     // Bungie ya escribe "Fuente: …" (o "Source: …"): se saca para no repetirlo
     source: (defs, hash) => { const d = defs.item[hash]; const c = d && d.coll && defs.col && defs.col[d.coll]; return c && c.s ? c.s.replace(/^\s*(fuente|source)\s*:\s*/i, '').trim() : ''; },
     has: (defs) => !!(defs.ps && Object.keys(defs.ps).length),
