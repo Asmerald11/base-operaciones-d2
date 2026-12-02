@@ -4,6 +4,13 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.7 — 02/12/2026
+- **Bonos de set que piden una munición o crecen con un stat.** Ejemplo: Primary Honing (Iron Battalion) mejora las armas de munición primaria y hace más daño según tu stat de Armas. Antes quedaba "sin evaluar"; ahora el diagnóstico:
+  - marca sinergia si llevás un arma primaria, y aviso si no llevás ninguna;
+  - avisa que conviene ponerle objetivo al stat de Armas, y suma cuando el objetivo es 100 o más. El diagnóstico se actualiza al cambiar el objetivo.
+- Las frases del tipo "Primary Ammo Weapons" ahora se reconocen también en los bonos de set, no solo en el nombre de los mods. Lo que un bono da ("grant Heavy ammo") se sigue sin confundir con lo que pide.
+- Cómo se probó: la prueba del motor suma 6 casos con los textos de Primary Honing y Supercyclical: arma primaria, sin primarias, sin objetivo de Armas y con objetivo 150. Las pruebas de la 0.3.5 y la 0.3.6 en el navegador siguen pasando.
+
 ## 0.3.6 — 02/12/2026
 - **Armadura legendaria en la mesa de pruebas.** Además del exótico, ahora están las otras cuatro piezas:
   - **Sets con bonos:** elegís el set de cada pieza y se muestran los bonos de 2 y 4 piezas (activos o no). El diagnóstico los evalúa: si se pisan con otra cosa (por ejemplo, dos fuentes de Radiante), si trabajan con tu subclase (quemadura, debilitar…), si piden un tipo de arma que no llevás, si una pieza suelta no activa nada o si con una más activás el bono de 4.

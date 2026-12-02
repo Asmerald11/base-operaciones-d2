@@ -123,6 +123,7 @@
     [31, /\bbows?\b/i], [33, /\bglaives?\b/i]];
   const WTYPE_ES = { 6: 'rifles automáticos', 7: 'escopetas', 8: 'ametralladoras', 9: 'cañones de mano', 10: 'lanzacohetes', 11: 'rifles de fusión', 12: 'rifles de francotirador',
     13: 'rifles de pulsos', 14: 'rifles de explorador', 17: 'pistolas', 18: 'espadas', 22: 'rifles de fusión lineal', 23: 'lanzagranadas', 24: 'subfusiles', 25: 'rifles de rastreo', 31: 'arcos', 33: 'gujas' };
+  const STAT_EN = { weapons: 2996146975, health: 392767087, class: 1943323491, grenade: 1735777505, super: 144602215, melee: 4244567218 };
   const ELEM_EN = { kinetic: 1, arc: 2, solar: 3, void: 4, stasis: 6, strand: 7 };
   const ELEM_ES = { 1: 'cinético', 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const AMMO_ES = { 1: 'munición primaria', 2: 'munición especial', 3: 'munición pesada' };
@@ -139,8 +140,12 @@
     const types = WTYPE.filter(([, re]) => re.test(src)).map(([st]) => st).filter((st, i, a) => !(st === 11 && a.includes(22)));
     // elemento y munición, solo en el nombre de los mods (en un bono de set, "Heavy ammo" suele ser lo que da, no lo que pide)
     const em = p.pc ? /\b(kinetic|arc|solar|void|stasis|strand)\b(?= (weapon|siphon|surge|holster|reserves|loader|dexterity|targeting|scavenger))/i.exec(name) : null;
-    const am = p.pc ? /\b(primary|special|heavy)\b(?= ammo)/i.exec(name) : null;
-    r = { eff, types, elem: em ? ELEM_EN[em[1].toLowerCase()] : 0, ammo: am ? { primary: 1, special: 2, heavy: 3 }[am[1].toLowerCase()] : 0 };
+    // "Primary Ammo Weapons" sí es lo que pide, también en un bono de set (Primary Honing)
+    const am = (p.pc ? /\b(primary|special|heavy)\b(?= ammo)/i.exec(name) : null) || /\b(primary|special|heavy) ammo weapons?\b/i.exec(t);
+    // bonos que crecen con un stat de armadura ("based on your Weapons stat")
+    const sc = /\bbased on your (weapons|health|class|grenade|super|melee) stat\b/i.exec(t);
+    r = { eff, types, elem: em ? ELEM_EN[em[1].toLowerCase()] : 0, ammo: am ? { primary: 1, special: 2, heavy: 3 }[am[1].toLowerCase()] : 0,
+      scale: sc ? STAT_EN[sc[1].toLowerCase()] : 0 };
     armCache.set(p, r);
     return r;
   }
@@ -309,6 +314,15 @@
       if (ok.length) add('good', 'Sinergia', name(x) + ' mejora ' + what + ', y llevás ' + list(ok.map((w) => w.def.n + ' (' + w.es + ')')) + '.', 'desc');
       else add('warn', 'No encaja', name(x) + ' sirve para ' + what + ' y ninguna de tus armas lo es: no hace nada.', 'desc');
     }
+    // 9b2) Bonos y mods que crecen con un stat: conviene ponerle objetivo a ese stat
+    for (const x of uniq(arm)) {
+      const sc = armInfo(x.p).scale;
+      if (!sc || !App.d2arm) continue;
+      const g = ((build.arm && build.arm.goal) || {})[sc] || 0;
+      const sn = App.d2arm.statName(defs, sc);
+      if (g >= 100) add('good', 'Stats', name(x) + ' crece con tu stat de ' + sn + ', y tu objetivo es ' + g + '.', 'desc');
+      else add('info', 'Stats', name(x) + ' crece con tu stat de ' + sn + (g ? ' y tu objetivo es ' + g : ' y no le pusiste objetivo') + ': cuanto más alto, más fuerte (pasar 100 da más). Subilo en el objetivo de stats.', 'desc');
+    }
     // 9c) Armadura y subclase que trabajan con el mismo efecto
     for (const x of uniq(arm)) {
       for (const v of x.prof.mentions) {
@@ -371,7 +385,7 @@
 
     for (const x of uniq(ps.filter((y) => y.slot === 'arm'))) {
       const r = armInfo(x.p);
-      if (!x.prof.known && !x.prof.detected && !r.eff.length && !r.types.length && !r.elem && !r.ammo) unknown.push(x.p.n + ' (' + x.slotEs + ')');
+      if (!x.prof.known && !x.prof.detected && !r.eff.length && !r.types.length && !r.elem && !r.ammo && !r.scale) unknown.push(x.p.n + ' (' + x.slotEs + ')');
     }
 
     // Números de la comunidad por arma: los perks de daño se multiplican entre sí (1 + bonus) × (1 + bonus) − 1
@@ -454,7 +468,7 @@
     return out;
   }
 
-  const cloneArm = (a) => a && { cls: a.cls, exoBucket: a.exoBucket, set: Object.assign({}, a.set), mods: Object.fromEntries(Object.entries(a.mods || {}).map(([b, s]) => [b, Object.assign({}, s)])) };
+  const cloneArm = (a) => a && { cls: a.cls, exoBucket: a.exoBucket, goal: a.goal, set: Object.assign({}, a.set), mods: Object.fromEntries(Object.entries(a.mods || {}).map(([b, s]) => [b, Object.assign({}, s)])) };
   const cloneBuild = (b) => ({ sub: b.sub && { item: b.sub.item, sel: Object.assign({}, b.sub.sel) }, exo: b.exo && { item: b.exo.item, sel: {} }, w: (b.w || []).map((w) => w && { item: w.item, sel: Object.assign({}, w.sel) }), arm: cloneArm(b.arm) });
   const normSel = (item, sel) => { const o = {}; for (const [i, h] of Object.entries(sel)) if (!item.so[i] || item.so[i].p !== h) o[i] = h; return o; };
 

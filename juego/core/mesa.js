@@ -370,7 +370,7 @@
       const inputs = A.STATS.map((h) => el('label', { class: 'ms-goal' },
         el('span', { class: 'stat-label', title: (defs.stat[h] || {}).d || '' }, A.statName(defs, h)),
         el('input', { type: 'number', min: 0, max: 200, step: 5, inputmode: 'numeric', value: goal[h] || '', placeholder: '—', 'aria-label': 'Objetivo de ' + A.statName(defs, h),
-          onchange: (ev) => { const v = Math.max(0, Math.min(200, Math.round(Number(ev.target.value) || 0))); if (v) goal[h] = v; else delete goal[h]; save(); drawPlan(); } })));
+          onchange: (ev) => { const v = Math.max(0, Math.min(200, Math.round(Number(ev.target.value) || 0))); if (v) goal[h] = v; else delete goal[h]; save(); drawPlan(); drawSide(); } })));
       const out = el('div', { class: 'ms-plan' });
       planBox = out;
       setTimeout(drawPlan, 0);
@@ -635,7 +635,7 @@
       return {
         defs,
         build: { sub: sub ? { item: sub, sel: Object.assign({}, st.sub.sel || {}) } : null, exo: getItem(st.exo) ? { item: getItem(st.exo), sel: {} } : null, w: (st.w || [null, null, null]).map(ref),
-          arm: { cls: st.cls, exoBucket: exoBucket(), set: armSets(), mods: Object.fromEntries(Object.entries(st.arm.mods || {}).map(([b, x]) => [b, Object.assign({}, x)])) } },
+          arm: { cls: st.cls, exoBucket: exoBucket(), goal: Object.assign({}, st.arm.goal), set: armSets(), mods: Object.fromEntries(Object.entries(st.arm.mods || {}).map(([b, x]) => [b, Object.assign({}, x)])) } },
         obj: { k: Object.assign({}, st.obj.k), info: cur ? cur.info : null },
         nums: (App.d2comp.cached() || {}).perks || null
       };
@@ -648,7 +648,7 @@
       input.candidates = CAT.WEAPON_SLOTS.map((b) => CAT.weapons(defs, b).map((h) => CAT.virtual(defs, h)));
       // en cada arma solo se prueban los perks que el diagnóstico sabe evaluar: los demás no cambian el puntaje
       // mods de armadura: solo los que piden un arma, elemento o munición, o que hacen algo que el diagnóstico reconoce
-      input.armUseful = (h) => { const p = D(h); if (!p) return false; const r = App.d2eval.armInfo(p), pr = App.d2eval.profile(p); return !!(r.eff.length || r.types.length || r.elem || r.ammo || pr.known || pr.mentions.length || pr.grantsRadiant || pr.appliesWeaken); };
+      input.armUseful = (h) => { const p = D(h); if (!p) return false; const r = App.d2eval.armInfo(p), pr = App.d2eval.profile(p); return !!(r.eff.length || r.types.length || r.elem || r.ammo || r.scale || pr.known || pr.mentions.length || pr.grantsRadiant || pr.appliesWeaken); };
       input.useful = (h) => { const p = D(h); if (!p) return false; const pr = App.d2eval.profile(p); return pr.known || pr.detected || !!(input.nums && p.en && input.nums[norm(p.en)]); };
       return input;
     }
