@@ -4,6 +4,25 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.9 — 02/12/2026
+- **Arma objetivo y alternativas mientras la farmeás.** Cada arma de la mesa tiene un botón **🎯 Objetivo**: marca esa arma, con los perks elegidos, como la que estás buscando. Debajo aparece **"⏳ Mientras conseguís…"** con las 2 armas distintas que mejor rinden en esta build para esa ranura. De cada una muestra:
+  - el mejor roll que puede tener;
+  - cuánto rinde respecto del objetivo (igual, mejor o cuántos puntos menos);
+  - de dónde sale;
+  - qué pierde, qué suma y qué avisos nuevos trae.
+- **Cómo se eligen:** entre las que rinden parecido (hasta 1 punto menos que la mejor), van primero las que salen de **otra actividad** que el objetivo, para no depender del mismo farmeo. Después, las que rinden más, las del mismo tipo, elemento y munición. No repite el arma objetivo ni sus versiones Adepto o Atormentada. Si otra ranura ya tiene un arma exótica, no propone exóticas.
+- **Probar en la mesa** pone la alternativa en la ranura y el objetivo queda guardado. Un aviso muestra qué estás probando, y **Volver al objetivo** trae de nuevo el arma con su roll. Las alternativas se siguen calculando contra el objetivo. Si cambiás un perk del objetivo, se actualiza. El objetivo se guarda con la mesa.
+- Cómo se probó:
+  - **Prueba del motor:** dos alternativas distintas al objetivo y entre sí, cada una con su roll, y que rinden parecido. Las de otra fuente van primero. Sin exóticas si ya hay una.
+  - **En el navegador:**
+    - marcar el objetivo con un roll propio;
+    - las 2 alternativas con fuente y diferencias;
+    - Probar en la mesa y el aviso, recargar y Volver al objetivo con el mismo roll;
+    - cambiar un perk del objetivo;
+    - objetivo en dos ranuras y desmarcar;
+    - celular sin desborde.
+  - Las pruebas anteriores siguen pasando.
+
 ## 0.3.8 — 02/12/2026
 - **Artefacto en la mesa de pruebas**, con el sistema de Artefactos 2.0 de Monument of Triumph:
   - elegís uno de los artefactos (se usa uno por vez);

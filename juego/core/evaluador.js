@@ -682,6 +682,81 @@
     }
   }
 
+  // El mejor roll de un arma del juego para esta build: el mejor perk de cada columna entre los que pueden salir,
+  // ranura por ranura (dos vueltas)
+  function bestRoll(input, b2, k, it, startR) {
+    const { defs, obj, nums } = input;
+    const useful = input.useful || (() => true);
+    let bestR = startR || run({ defs, build: b2, obj, nums }), bestSel = {};
+    for (let pass = 0; pass < 2; pass++) {
+      let improved = false;
+      for (const s of weaponSockets(defs, { item: it, sel: bestSel })) {
+        for (const h of s.opts) {
+          if (h === (bestSel[s.i] !== undefined ? bestSel[s.i] : it.so[s.i].p) || !useful(h)) continue;
+          const b3 = cloneBuild(b2);
+          b3.w[k].sel = Object.assign({}, bestSel, { [s.i]: h });
+          const r = run({ defs, build: b3, obj, nums });
+          if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); improved = true; }
+        }
+      }
+      if (!improved) break;
+    }
+    return { r: bestR, sel: bestSel };
+  }
+
+  /** Mientras farmeás el arma objetivo de una ranura: las 2 mejores armas distintas para usar hasta conseguirla.
+      Cada candidata va con su mejor roll en esta build. Entre las que rinden parecido (hasta 1 punto menos que la
+      mejor) van primero las que salen de otra fuente que el objetivo; después, las que rinden más, las del mismo tipo,
+      el mismo elemento y la misma munición.
+      input: el de searchInventory, con build.w[k] = el arma objetivo y source(h) → de dónde sale */
+  const baseName = (n) => String(n || '').replace(/\s*\((adept|adepto|timelost|perdid[ao] en el tiempo|harrowed|atormentad[ao])\)\s*$/i, '').trim().toLowerCase();
+  function alternatives(input, k, onProgress, isCancelled) {
+    const { defs, build, obj, nums } = input;
+    const tgt = build.w[k];
+    if (!tgt || !tgt.item) return Promise.resolve([]);
+    const base = run({ defs, build, obj, nums });
+    const tDef = defs.item[tgt.item.h];
+    const tName = baseName(tDef.n);
+    const src = input.source || (() => '');
+    const tSrc = src(tgt.item.h);
+    const el = (d) => (defs.dmg[d.dmg] || {}).e;
+    // solo se puede llevar un arma exótica: si otra ranura ya tiene una, las exóticas quedan afuera
+    const otherExo = build.w.some((w, i) => i !== k && w && w.item && (defs.item[w.item.h] || {}).tier === 6);
+    const jobs = (input.candidates[k] || []).filter((it) => baseName((defs.item[it.h] || {}).n) !== tName && !(otherExo && (defs.item[it.h] || {}).tier === 6));
+    const total = jobs.length;
+    const out = [];
+    return new Promise((resolve) => {
+      const step = () => {
+        if (isCancelled && isCancelled()) { resolve(null); return; }
+        const t0 = Date.now();
+        while (jobs.length && Date.now() - t0 < 30) {
+          const it = jobs.shift();
+          const b2 = cloneBuild(build);
+          b2.w[k] = { item: it, sel: {} };
+          const { r, sel } = bestRoll(input, b2, k, it);
+          const d = defs.item[it.h];
+          const s = src(it.h);
+          out.push(Object.assign({ k, id: it.id, h: it.h, sel, score: r.score, delta: Math.round((r.score - base.score) * 10) / 10, src: s,
+            otherSrc: !!(s && tSrc && s !== tSrc), sameType: d.st === tDef.st, sameEl: el(d) === el(tDef), sameAmmo: (d.ammo || 0) === (tDef.ammo || 0), n: d.n }, diff(base, r)));
+        }
+        if (onProgress) onProgress(total - jobs.length, total);
+        if (jobs.length) { setTimeout(step, 0); return; }
+        const top = out.length ? Math.max(...out.map((x) => x.delta)) : 0;
+        const cmp = (a, b) => (b.delta - a.delta) || (b.sameType - a.sameType) || (b.sameEl - a.sameEl) || (b.sameAmmo - a.sameAmmo) || a.n.localeCompare(b.n, 'es');
+        const close = out.filter((x) => x.delta >= top - 1).sort((a, b) => (b.otherSrc - a.otherSrc) || cmp(a, b));
+        const rest = out.filter((x) => x.delta < top - 1).sort(cmp);
+        const pick = [...close, ...rest].slice(0, 2);
+        const N = (h) => (defs.item[h] || {}).n || '?';
+        for (const a of pick) {
+          const it = (input.candidates[k] || []).find((x) => x.id === a.id);
+          a.perks = weaponSockets(defs, { item: it, sel: a.sel }).map((s) => N(a.sel[s.i] !== undefined ? a.sel[s.i] : it.so[s.i].p));
+        }
+        resolve(pick);
+      };
+      step();
+    });
+  }
+
   /** Busca en todo el inventario un arma que encaje mejor en cada ranura (por partes, sin congelar la página).
       input: { defs, build, obj, candidates: [[ítems ranura 0], [ranura 1], [ranura 2]] }; onProgress(hechos, total) */
   function searchInventory(input, onProgress, isCancelled) {
@@ -714,21 +789,8 @@
               }
             }
           } else {
-            // un arma que no tenés: el mejor perk de cada columna entre los que pueden salir, ranura por ranura (dos vueltas)
-            const useful = input.useful || (() => true);
-            for (let pass = 0; pass < 2; pass++) {
-              let improved = false;
-              for (const s of weaponSockets(defs, { item: it, sel: bestSel })) {
-                for (const h of s.opts) {
-                  if (h === (bestSel[s.i] !== undefined ? bestSel[s.i] : it.so[s.i].p) || !useful(h)) continue;
-                  const b3 = cloneBuild(b2);
-                  b3.w[k].sel = Object.assign({}, bestSel, { [s.i]: h });
-                  const r = run({ defs, build: b3, obj, nums });
-                  if (r.score > bestR.score) { bestR = r; bestSel = normSel(it, b3.w[k].sel); improved = true; }
-                }
-              }
-              if (!improved) break;
-            }
+            const br = bestRoll(input, b2, k, it, bestR);
+            bestR = br.r; bestSel = br.sel;
           }
           const gain = Math.round((bestR.score - base.score) * 10) / 10;
           if (gain >= MIN_GAIN && (!best[k] || gain > best[k].gain)) {
@@ -750,5 +812,5 @@
     });
   }
 
-  App.d2eval = { run, profile, detect, suggest, searchInventory, armInfo, SRC_ES };
+  App.d2eval = { run, profile, detect, suggest, searchInventory, alternatives, armInfo, SRC_ES };
 })();

@@ -208,3 +208,14 @@
 .ms-art-tier { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; }
 .ms-art-tier > .stat-label { min-width: 3.6em; }
 .ms-art-fl { font-style: italic; }
+
+/* ---------- Arma objetivo y alternativas (mesa) ---------- */
+.ms-tgt-btn.on { border-color: var(--accent); color: var(--accent); }
+.ms-tgt-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; background: var(--bg-2); border: 1px dashed var(--accent); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.ms-alt-box { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ms-alt-box h4 { margin: 0 0 4px; font-size: .95rem; }
+.ms-alts { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.ms-alt { background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
+.ms-alt.on { border-color: var(--accent); }
+.ms-alt-head { display: flex; align-items: center; gap: 10px; }
+.ms-alt-head .tc-main { flex: 1; min-width: 0; }

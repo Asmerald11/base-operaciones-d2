@@ -2,7 +2,9 @@
    Mesa de pruebas (pestaña de Theorycrafting): un papel en blanco con todo el juego
    Elegís clase, subclase con cualquier aspecto y fragmento, cualquier exótico de armadura y cualquier arma
    con cualquier perk de los que pueden salir, la armadura legendaria (sets con sus bonos, mods y un objetivo de stats
-   con el plan de piezas para llegar), el artefacto con sus siete perks, y el objetivo: dónde (mazmorra o raid y dificultad, con sus
+   con el plan de piezas para llegar), el artefacto con sus siete perks, y el objetivo:
+   Cada arma se puede marcar como 🎯 objetivo (la que estás farmeando): la mesa busca 2 armas distintas para usar
+   mientras tanto, con su mejor roll, y cuánto rinden respecto del objetivo. dónde (mazmorra o raid y dificultad, con sus
    campeones y modificadores posibles), qué rol y cuánto pesa cada cosa. El diagnóstico (evaluador.js), los
    números de la comunidad, las sugerencias y Optimizar se recalculan con cada cambio. No usa tu cuenta.
    ========================================================= */
@@ -22,7 +24,7 @@
   const SUB_ELEM = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const blankObj = () => ({ ctx: '', varH: '', rol: 'jefe', k: Object.assign({}, ROLES[0][2]) });
   const blankArm = () => ({ set: {}, mods: {}, goal: {} });
-  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], arm: blankArm(), art: null, obj: blankObj() });
+  const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], tgt: [null, null, null], arm: blankArm(), art: null, obj: blankObj() });
 
   /* ---------- Actividades: contexto, campeones y modificadores ---------- */
   function modText(m) { return [m.en, m.ed, m.n, m.d].filter(Boolean).join(' '); }
@@ -158,6 +160,7 @@
     const st = saved && saved.v === 2 ? Object.assign(blank(), saved) : blank();
     if (!st.obj) st.obj = blankObj();
     st.arm = Object.assign(blankArm(), st.arm || {});
+    if (!Array.isArray(st.tgt)) st.tgt = [null, null, null];
     const A = App.d2arm;
     let builds = store.get('builds', []);
     const expanded = new Set();        // ranuras con la lista de opciones abierta
@@ -310,15 +313,86 @@
         const item = slot && getItem(slot.id);
         const label = 'Arma: ' + ((defs.bucket[b] || {}).n || '');
         const setW = (v) => { st.w = st.w || [null, null, null]; st.w[k] = v ? { id: v, sel: {} } : null; pickerOpen.delete(k); save(); draw(); };
+        const tg = st.tgt[k] && getItem(st.tgt[k].id) ? st.tgt[k] : null;
+        // mientras el objetivo está en la ranura, sus perks son los que elegís ahí
+        if (tg && item && item.id === tg.id && JSON.stringify(tg.sel || {}) !== JSON.stringify(slot.sel || {})) { tg.sel = Object.assign({}, slot.sel || {}); save(); }
         const control = el('div', { class: 'row ms-w-btns' },
+          item || tg ? el('button', { type: 'button', class: 'btn btn-sm ms-tgt-btn' + (tg ? ' on' : ''), 'aria-pressed': tg ? 'true' : 'false',
+            title: tg ? 'Dejar de marcarla como objetivo' : 'Marcar esta arma (con estos perks) como la que estás farmeando',
+            onclick: () => { st.tgt[k] = tg ? null : { id: slot.id, sel: Object.assign({}, slot.sel || {}) }; save(); drawBuild(); } }, tg ? '🎯 Objetivo ✓' : '🎯 Objetivo') : null,
           el('button', { type: 'button', class: 'btn btn-sm', 'aria-expanded': pickerOpen.has(k) ? 'true' : 'false', 'aria-label': 'Buscar ' + label, onclick: () => { if (pickerOpen.has(k)) pickerOpen.delete(k); else pickerOpen.add(k); drawBuild(); } }, pickerOpen.has(k) ? 'Cerrar' : '🔎 ' + (item ? 'Cambiar arma' : 'Buscar arma')),
           item ? el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'aria-label': 'Sacar el arma de ' + label, onclick: () => setW(null) }, '✕') : null);
         parts.push(section((defs.bucket[b] || {}).n || 'Arma', control, [
           pickerOpen.has(k) ? picker(b, setW, label) : null,
-          ...(item ? [itemHead(item), el('div', { class: 'tc-sockets' }, sockets(slot, item)), statsBlock(slot, item)] : [el('p', { class: 'muted small' }, 'Vacía. Buscá un arma de la biblioteca.')])]));
+          tg && (!item || item.id !== tg.id) ? targetBanner(k, tg, item) : null,
+          ...(item ? [itemHead(item), el('div', { class: 'tc-sockets' }, sockets(slot, item)), statsBlock(slot, item)] : [el('p', { class: 'muted small' }, 'Vacía. Buscá un arma de la biblioteca.')]),
+          tg ? altBox(k, tg, item) : null]));
       });
       app.fill(left, parts);
     }
+    /* ---- arma objetivo: 2 alternativas para usar mientras la farmeás ---- */
+    const altCache = new Map();
+    const altToken = [0, 0, 0];
+    function targetBanner(k, tg, item) {
+      return el('div', { class: 'ms-tgt-banner small' },
+        el('span', null, '🎯 Objetivo: ', el('strong', null, D(getItem(tg.id).h).n), item ? '. Mientras tanto estás probando ' + D(item.h).n + '.' : '. La ranura está vacía.'),
+        el('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st.w[k] = { id: tg.id, sel: Object.assign({}, tg.sel || {}) }; save(); draw(); } }, 'Volver al objetivo'));
+    }
+    function altBox(k, tg, item) {
+      const box = el('div', { class: 'ms-alt-box' },
+        el('h4', null, '⏳ Mientras la conseguís'),
+        el('p', { class: 'muted small ms-alt-status' }, 'Buscando alternativas…'));
+      const my = ++altToken[k];
+      const input = searchInput(currentAct());
+      input.build.w[k] = { item: getItem(tg.id), sel: Object.assign({}, tg.sel || {}) };
+      input.source = (h) => CAT.source(defs, h);
+      const key = JSON.stringify([k, tg.id, tg.sel, st.sub, st.exo, (st.w || []).map((w, i) => (i === k ? null : w)), st.arm, st.art, st.obj, !!App.d2comp.cached()]);
+      const done = (res) => { if (my === altToken[k] && box.isConnected) app.fill(box, altView(k, tg, item, res)); };
+      if (altCache.has(key)) { setTimeout(() => done(altCache.get(key)), 0); return box; }
+      setTimeout(() => {
+        if (my !== altToken[k]) return;
+        App.d2eval.alternatives(input, k, (d, t) => {
+          const stEl = box.querySelector('.ms-alt-status');
+          if (stEl && t > 50) stEl.textContent = 'Buscando alternativas… ' + Math.floor((d / t) * 100) + '%';
+        }, () => my !== altToken[k] || !box.isConnected).then((res) => {
+          if (!res) return;
+          altCache.set(key, res);
+          done(res);
+        });
+      }, 0);
+      return box;
+    }
+    function altView(k, tg, item, res) {
+      const tgName = D(getItem(tg.id).h).n;
+      const head = el('h4', null, '⏳ Mientras conseguís ' + tgName);
+      if (!res.length) return [head, el('p', { class: 'muted small' }, 'No hay otras armas para esta ranura en la biblioteca.')];
+      const tSrc = CAT.source(defs, getItem(tg.id).h);
+      return [head,
+        el('p', { class: 'muted small' }, 'Las 2 armas distintas que mejor rinden en esta build, cada una con su mejor roll. Si rinden parecido, primero las que salen de otra actividad' + (tSrc ? ' (el objetivo sale de: ' + tSrc + ')' : '') + '.'),
+        el('ol', { class: 'ms-alts' }, res.map((a) => {
+          const d = D(a.h);
+          const inSlot = item && item.id === a.id;
+          const rel = a.delta > 0 ? 'Rinde mejor que el objetivo en esta build (+' + UI.num(a.delta) + ')' : a.delta === 0 ? 'Rinde igual que el objetivo en esta build' : 'Rinde ' + UI.num(-a.delta) + ' ' + (-a.delta === 1 ? 'punto' : 'puntos') + ' menos que el objetivo';
+          const lines = [
+            ...a.loses.map((t) => el('li', { class: 'ms-sug-l lose' }, el('span', { 'aria-hidden': 'true' }, '➖ '), 'Pierde: ' + t)),
+            ...a.creates.map((t) => el('li', { class: 'ms-sug-l warn' }, el('span', { 'aria-hidden': 'true' }, '⚠ '), 'Nuevo aviso: ' + t)),
+            ...a.adds.map((t) => el('li', { class: 'ms-sug-l add' }, el('span', { 'aria-hidden': 'true' }, '➕ '), 'Suma: ' + t)),
+            ...a.solves.map((t) => el('li', { class: 'ms-sug-l ok' }, el('span', { 'aria-hidden': 'true' }, '✔ '), 'Resuelve: ' + t))
+          ];
+          return el('li', { class: 'ms-alt' + (inSlot ? ' on' : '') },
+            el('div', { class: 'ms-alt-head' },
+              el('span', { class: 'tc-icon-wrap' }, UI.icon(d.i, 'tc-icon', d.n)),
+              el('div', { class: 'tc-main' },
+                el('span', { class: 'tc-name' }, d.n),
+                el('span', { class: 'tc-sub' }, [d.tn, (defs.dmg[d.dmg] || {}).n].filter(Boolean).join(' · ') + (a.perks.length ? ' · con ' + a.perks.join(', ') : ''))),
+              inSlot ? el('span', { class: 'tag' }, 'En la mesa')
+                : el('button', { type: 'button', class: 'btn btn-sm', onclick: () => { st.w[k] = { id: a.id, sel: Object.assign({}, a.sel) }; save(); draw(); app.toast(d.n + ' en la mesa. El objetivo queda guardado: "Volver al objetivo" lo trae de nuevo.', 'ok'); } }, 'Probar en la mesa')),
+            el('div', { class: 'small ' + (a.delta >= 0 ? 'ms-plan-ok' : 'muted') }, rel + '.'),
+            a.src ? el('div', { class: 'muted small' }, 'Fuente: ' + a.src + (a.otherSrc ? ' (otra actividad)' : '')) : null,
+            lines.length ? el('ul', { class: 'ms-sug-lines' }, lines) : null);
+        }))];
+    }
+
     /* ---- armadura legendaria: set de cada pieza, mods con su energía y bonos activos ---- */
     const exoBucket = () => { const it = getItem(st.exo); return it ? D(it.h).b : 0; };
     function modChip(h, opts) {
