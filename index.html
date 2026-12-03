@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Base de Operaciones D2</title>
-  <link rel="stylesheet" href="core/styles.css?v=0.3.12">
-  <link rel="stylesheet" href="juego/estilos.css?v=0.3.12">
+  <link rel="stylesheet" href="core/styles.css?v=0.3.13">
+  <link rel="stylesheet" href="juego/estilos.css?v=0.3.13">
 </head>
 <body>
   <div class="layout">
@@ -49,32 +49,32 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <!-- 1) Núcleo: igual para cualquier juego (no se toca para agregar módulos ni para otro juego) -->
-  <script src="config.js?v=0.3.12"></script>
-  <script src="core/app.js?v=0.3.12"></script>
-  <script src="core/site.js?v=0.3.12"></script>
+  <script src="config.js?v=0.3.13"></script>
+  <script src="core/app.js?v=0.3.13"></script>
+  <script src="core/site.js?v=0.3.13"></script>
 
   <!-- 2) El juego: todo lo propio del juego vive en juego/. juego.js va primero. -->
-  <script src="juego/juego.js?v=0.3.12"></script>
-  <script src="juego/core/d2-db.js?v=0.3.12"></script>
-  <script src="juego/core/bungie.js?v=0.3.12"></script>
-  <script src="juego/core/d2-ui.js?v=0.3.12"></script>
-  <script src="juego/core/conocimiento.js?v=0.3.12"></script>
-  <script src="juego/core/evaluador.js?v=0.3.12"></script>
-  <script src="juego/core/compendio.js?v=0.3.12"></script>
-  <script src="juego/core/catalogo.js?v=0.3.12"></script>
-  <script src="juego/core/armadura.js?v=0.3.12"></script>
-  <script src="juego/core/artefacto.js?v=0.3.12"></script>
-  <script src="juego/core/importar.js?v=0.3.12"></script>
-  <script src="juego/core/mesa.js?v=0.3.12"></script>
+  <script src="juego/juego.js?v=0.3.13"></script>
+  <script src="juego/core/d2-db.js?v=0.3.13"></script>
+  <script src="juego/core/bungie.js?v=0.3.13"></script>
+  <script src="juego/core/d2-ui.js?v=0.3.13"></script>
+  <script src="juego/core/conocimiento.js?v=0.3.13"></script>
+  <script src="juego/core/evaluador.js?v=0.3.13"></script>
+  <script src="juego/core/compendio.js?v=0.3.13"></script>
+  <script src="juego/core/catalogo.js?v=0.3.13"></script>
+  <script src="juego/core/armadura.js?v=0.3.13"></script>
+  <script src="juego/core/artefacto.js?v=0.3.13"></script>
+  <script src="juego/core/importar.js?v=0.3.13"></script>
+  <script src="juego/core/mesa.js?v=0.3.13"></script>
 
   <!-- 3) Módulos: uno por línea. Los genéricos están en modules/, los del juego en juego/modules/.
        Para agregar uno, copiá modules/_plantilla.js, renombralo y sumá su <script> acá. El orden del menú lo define "order".
        Versión: el "?v=" de cada archivo es la versión de la herramienta (la única fuente).
        Al publicar una versión nueva se cambia en todas las líneas para que el navegador baje todo junto. -->
-  <script src="modules/inicio.js?v=0.3.12"></script>
-  <script src="modules/notas.js?v=0.3.12"></script>
-  <script src="modules/rutina.js?v=0.3.12"></script>
-  <script src="juego/modules/theorycrafting.js?v=0.3.12"></script>
-  <!-- <script src="modules/_plantilla.js?v=0.3.12"></script> -->
+  <script src="modules/inicio.js?v=0.3.13"></script>
+  <script src="modules/notas.js?v=0.3.13"></script>
+  <script src="modules/rutina.js?v=0.3.13"></script>
+  <script src="juego/modules/theorycrafting.js?v=0.3.13"></script>
+  <!-- <script src="modules/_plantilla.js?v=0.3.13"></script> -->
 </body>
 </html>

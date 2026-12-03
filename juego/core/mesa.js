@@ -23,7 +23,7 @@
   const ELEM = [['arc', /\barc\b|\barco\b/i, 'Arco'], ['solar', /\bsolar\b/i, 'Solar'], ['void', /\bvoid\b|vac[ií]o/i, 'Vacío'], ['stasis', /stasis|estasis/i, 'Estasis'], ['strand', /strand|cuerda/i, 'Cuerda']];
   const SUB_ELEM = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const blankObj = () => ({ ctx: '', varH: '', rol: 'jefe', k: Object.assign({}, ROLES[0][2]) });
-  const blankArm = () => ({ set: {}, mods: {}, goal: {} });
+  const blankArm = () => ({ set: {}, mods: {}, goal: {}, roll: {}, tgt: {} });
   // completa lo que falta en una mesa guardada por una versión anterior (sin armadura, artefacto u objetivos)
   function normalize(st) {
     const out = Object.assign(blank(), st || {});
@@ -450,10 +450,14 @@
           if (open) row.push(el('div', { class: 'ms-mod-opts' }, sk.opts.filter((h) => h !== cur).map((h) => modChip(h, { onclick: set(h), disabled: rest + ((D(h) || {}).ec || 0) > A.ENERGY }))));
           return el('div', { class: 'tc-socket ms-mod' }, row);
         });
-        return el('div', { class: 'ms-arm-piece' },
+        const tg = st.arm.tgt[b];
+        return el('div', { class: 'ms-arm-piece' + (tg ? ' has-tgt' : '') },
           el('div', { class: 'ms-arm-head' }, el('strong', null, bn), head,
             socks.length ? el('span', { class: 'small ms-energy' + (used > A.ENERGY ? ' over' : ''), title: 'Energía de mods usada / disponible (pieza tier 5)' }, '⚡ ' + used + '/' + A.ENERGY) : null),
-          socks.length ? lines : el('p', { class: 'muted small' }, 'Sin ranuras de mods en la biblioteca.'));
+          rollLine(b, bn, exoB === b ? exoItem : null),
+          tg && !samePiece(b, tg) ? pieceBanner(b, tg) : null,
+          socks.length ? lines : el('p', { class: 'muted small' }, 'Sin ranuras de mods en la biblioteca.'),
+          tg ? pieceAltBox(b, tg) : null);
       });
       const active = A.activeSets(defs, st.cls, armSets());
       const bonus = active.length ? el('div', { class: 'ms-bonus' }, el('div', { class: 'stat-label' }, 'Bonos de set'),
@@ -466,6 +470,124 @@
         el('p', { class: 'muted small' }, hasSets ? 'Elegí el set de cada pieza (2 y 4 piezas del mismo set activan sus bonos) y los mods. Las armaduras 3.0 tier 5 tienen 11 de energía.' : 'La biblioteca no trae los sets de armadura: volvé a bajarla.'),
         el('div', { class: 'ms-arm' }, rows), bonus]);
     }
+    /* ---- roll de cada pieza (arquetipo y tercer stat) y pieza objetivo con 2 alternativas del mismo set ---- */
+    const SNm = (h) => A.statName(defs, h);
+    const rollText = (r) => (r && r.a ? (A.archByEn(defs, r.a) || { n: r.a }).n + (r.t ? ' con ' + SNm(r.t) + ' de tercer stat' : '') : 'cualquier roll');
+    // qué pieza ocupa la ranura: el set (o el exótico) y el roll elegido
+    const pieceOf = (b) => ({ set: b === exoBucket() ? 'exo:' + st.exo : st.arm.set[b] || null, a: (st.arm.roll[b] || {}).a || '', t: (st.arm.roll[b] || {}).t || 0 });
+    const samePiece = (b, tg) => { const p = pieceOf(b); return String(p.set) === String(tg.set) && p.a === tg.a && Number(p.t) === Number(tg.t); };
+    const pieceName = (b, tg) => {
+      const bn = ((defs.bucket[b] || {}).n || A.slotEs(defs, b)).toLowerCase();
+      if (String(tg.set).startsWith('exo:')) { const it = getItem(String(tg.set).slice(4)); return it ? D(it.h).n : bn + ' exótico'; }
+      const s = A.setByHash(defs, st.cls, tg.set);
+      return bn + (s ? ' de ' + s.n : '');
+    };
+    function rollLine(b, bn, exoIt) {
+      const r = st.arm.roll[b] || {};
+      const arch = A.archetypes(defs);
+      const a = r.a && A.archByEn(defs, r.a);
+      const setRoll = (patch) => { const n = Object.assign({}, r, patch); if (!n.a) delete st.arm.roll[b]; else st.arm.roll[b] = { a: n.a, t: n.a === r.a || patch.t !== undefined ? Number(n.t) || 0 : 0 }; save(); draw(); };
+      const hasPiece = exoIt || st.arm.set[b];
+      const tg = st.arm.tgt[b];
+      return el('div', { class: 'ms-roll' },
+        el('span', { class: 'stat-label' }, 'Roll'),
+        select(r.a || '', [['', '— lo elige el plan —'], ...arch.map((x) => [x.en, x.n + ' (' + SNm(x.p) + ' / ' + SNm(x.s) + ')'])], (v) => setRoll({ a: v || '' }), 'Arquetipo de ' + bn),
+        select(r.t ? String(r.t) : '', [['', a ? '3.er stat: cualquiera' : '3.er stat'], ...(a ? A.STATS.filter((h) => h !== a.p && h !== a.s).map((h) => [String(h), '3.er stat: ' + SNm(h)]) : [])], (v) => setRoll({ t: Number(v) || 0 }), 'Tercer stat de ' + bn),
+        el('button', { type: 'button', class: 'btn btn-sm ms-tgt-btn' + (tg ? ' on' : ''), 'aria-pressed': tg ? 'true' : 'false', disabled: !tg && !(hasPiece && r.a),
+          title: tg ? 'Dejar de marcarla como objetivo' : hasPiece && r.a ? 'Marcar esta pieza (set y roll) como la que estás farmeando' : 'Elegí el set (o el exótico) y el arquetipo para marcarla como objetivo',
+          onclick: () => { if (tg) delete st.arm.tgt[b]; else st.arm.tgt[b] = pieceOf(b); save(); drawBuild(); } }, tg ? '🎯 Objetivo ✓' : '🎯 Objetivo'));
+    }
+    function pieceBanner(b, tg) {
+      return el('div', { class: 'ms-tgt-banner small' },
+        el('span', null, '🎯 Objetivo: ', el('strong', null, pieceName(b, tg) + ', ' + rollText(tg)), '. Mientras tanto: ' + (() => {
+          const cur = pieceOf(b);
+          if (!cur.set) return 'la ranura no tiene set: no suma a ningún bono.';
+          if (String(cur.set) !== String(tg.set)) { const ts = String(tg.set).startsWith('exo:') ? null : A.setByHash(defs, st.cls, tg.set); return pieceName(b, cur) + ', que no suma al bono' + (ts ? ' de ' + ts.n : '') + '.'; }
+          return rollText(cur) + ' (mismo set).';
+        })()),
+        el('button', { type: 'button', class: 'btn btn-sm', onclick: () => {
+          if (!String(tg.set).startsWith('exo:')) st.arm.set[b] = Number(tg.set);
+          st.arm.roll[b] = { a: tg.a, t: tg.t || 0 };
+          save(); draw();
+        } }, 'Volver al objetivo'));
+    }
+    const pieceAltCache = new Map();
+    const pieceTok = {};
+    function pieceAltBox(b, tg) {
+      const box = el('div', { class: 'ms-alt-box', 'data-b': String(b) }, el('h4', null, '⏳ Mientras conseguís ' + pieceName(b, tg)), el('p', { class: 'muted small ms-alt-status' }, 'Buscando alternativas…'));
+      const my = pieceTok[b] = (pieceTok[b] || 0) + 1;
+      const base = planInput();
+      const j = base.buckets.indexOf(b);
+      if (!Object.keys(base.targets).length) {
+        app.fill(box, [box.firstChild, el('p', { class: 'muted small' }, 'Cualquier ' + pieceName(b, tg) + ' mantiene el bono de set. Poné un objetivo de stats para comparar qué roll te deja más cerca mientras conseguís el que buscás.')]);
+        return box;
+      }
+      const key = JSON.stringify([b, tg, base]);
+      const done = (res) => { if (pieceTok[b] === my && box.isConnected) app.fill(box, pieceAltView(b, tg, res)); };
+      if (pieceAltCache.has(key)) { setTimeout(() => done(pieceAltCache.get(key)), 0); return box; }
+      const cands = A.rolls(defs).filter((r) => !(r.a.en === tg.a && (!tg.t || r.t === Number(tg.t))));
+      const run = (roll) => { const inp = Object.assign({}, base, { locks: base.locks.slice() }); inp.locks[j] = roll; return A.plan(defs, inp); };
+      const out = [];
+      let target = null;
+      // parecido al objetivo: cuántos de sus stats altos (principal, secundario y tercero) comparte
+      const ta = A.archByEn(defs, tg.a);
+      const tStats = ta ? [ta.p, ta.s, Number(tg.t) || 0].filter(Boolean) : [];
+      const overlap = (a, t) => [a.p, a.s, t].filter((x) => tStats.includes(x)).length;
+      const step = () => {
+        if (pieceTok[b] !== my || !box.isConnected) return;
+        const t0 = Date.now();
+        if (!target) target = run({ a: tg.a, t: tg.t || 0 });
+        while (cands.length && Date.now() - t0 < 25) {
+          const c = cands.shift();
+          const r = run({ a: c.a.en, t: c.t });
+          const short = Object.values(r.short).reduce((x, y) => x + y, 0);
+          const mods = r.rows.filter((x) => x.mod).length, tunes = r.rows.filter((x) => x.tune).length;
+          out.push({ a: c.a, t: c.t, res: r, short, cost: mods + tunes, mods, tunes, sameA: c.a.en === tg.a, sameT: c.t === Number(tg.t), ov: overlap(c.a, c.t) });
+        }
+        const st2 = box.querySelector('.ms-alt-status');
+        if (st2) st2.textContent = 'Buscando alternativas… ' + Math.round(100 * (1 - cands.length / 47)) + '%';
+        if (cands.length) { setTimeout(step, 0); return; }
+        out.sort((x, y) => (x.short - y.short) || (x.cost - y.cost) || (y.sameA - x.sameA) || (y.ov - x.ov) || (y.sameT - x.sameT) || x.a.n.localeCompare(y.a.n, 'es'));
+        const tShort = Object.values(target.short).reduce((x, y) => x + y, 0);
+        const res = { target, tShort, tMods: target.rows.filter((x) => x.mod).length, tTunes: target.rows.filter((x) => x.tune).length, alts: out.slice(0, 2) };
+        pieceAltCache.set(key, res);
+        done(res);
+      };
+      setTimeout(step, 0);
+      return box;
+    }
+    // las alternativas de las piezas objetivo dependen del objetivo de stats: se rehacen sin redibujar toda la mesa
+    function refreshPieceAlts() {
+      for (const old of document.querySelectorAll('.ms-arm-piece .ms-alt-box[data-b]')) {
+        const b = Number(old.dataset.b), tg = st.arm.tgt[b];
+        if (tg) old.replaceWith(pieceAltBox(b, tg));
+      }
+    }
+    function pieceAltView(b, tg, res) {
+      const head = el('h4', null, '⏳ Mientras conseguís ' + pieceName(b, tg) + ' (' + rollText(tg) + ')');
+      const extra = (m, t) => (!m && !t ? ' sin mods de stat ni ajustes' : ' con ' + [m ? m + (m === 1 ? ' mod de stat' : ' mods de stat') : '', t ? t + (t === 1 ? ' ajuste' : ' ajustes') : ''].filter(Boolean).join(' y '));
+      const verdict = (r, short, m, t) => (short ? 'No llega: faltan ' + Object.entries(r.short).map(([h, v]) => v + ' de ' + SNm(Number(h))).join(', ') : 'Llega a todos los objetivos de stats' + extra(m, t));
+      const cur = pieceOf(b);
+      return [head,
+        el('p', { class: 'muted small' }, 'Otros rolls de la misma pieza: mantienen el bono de set. Con el objetivo: ' + verdict(res.target, res.tShort, res.tMods, res.tTunes).toLowerCase() + '.'),
+        el('ol', { class: 'ms-alts' }, res.alts.map((x) => {
+          const on = String(cur.set) === String(tg.set) && cur.a === x.a.en && Number(cur.t) === x.t;
+          return el('li', { class: 'ms-alt' + (on ? ' on' : '') },
+            el('div', { class: 'ms-alt-head' },
+              el('div', { class: 'tc-main' },
+                el('span', { class: 'tc-name' }, x.a.n + ' · 3.er stat ' + SNm(x.t)),
+                el('span', { class: 'tc-sub' }, SNm(x.a.p) + ' / ' + SNm(x.a.s) + ' / ' + SNm(x.t))),
+              on ? el('span', { class: 'tag' }, 'En la mesa')
+                : el('button', { type: 'button', class: 'btn btn-sm', onclick: () => {
+                  if (!String(tg.set).startsWith('exo:')) st.arm.set[b] = Number(tg.set);
+                  st.arm.roll[b] = { a: x.a.en, t: x.t };
+                  save(); draw();
+                  app.toast('Probando ' + x.a.n + ' en ' + pieceName(b, tg) + '. El objetivo queda guardado.', 'ok');
+                } }, 'Probar en la mesa')),
+            el('div', { class: 'small ' + (x.short ? 'muted' : 'ms-plan-ok') }, verdict(x.res, x.short, x.mods, x.tunes) + '.'));
+        }))];
+    }
+
     // sets elegidos sin contar la ranura que ocupa el exótico
     function armSets() {
       const out = Object.assign({}, st.arm.set);
@@ -481,7 +603,7 @@
       const inputs = A.STATS.map((h) => el('label', { class: 'ms-goal' },
         el('span', { class: 'stat-label', title: (defs.stat[h] || {}).d || '' }, A.statName(defs, h)),
         el('input', { type: 'number', min: 0, max: 200, step: 5, inputmode: 'numeric', value: goal[h] || '', placeholder: '—', 'aria-label': 'Objetivo de ' + A.statName(defs, h),
-          onchange: (ev) => { const v = Math.max(0, Math.min(200, Math.round(Number(ev.target.value) || 0))); if (v) goal[h] = v; else delete goal[h]; save(); drawPlan(); drawSide(); } })));
+          onchange: (ev) => { const v = Math.max(0, Math.min(200, Math.round(Number(ev.target.value) || 0))); if (v) goal[h] = v; else delete goal[h]; save(); drawPlan(); drawSide(); refreshPieceAlts(); } })));
       const out = el('div', { class: 'ms-plan' });
       planBox = out;
       setTimeout(drawPlan, 0);
@@ -498,7 +620,8 @@
         const gen = A.modSockets(defs, st.cls, b).filter((sk) => sk.general).map((sk) => String(sk.i));
         return A.ENERGY - A.energyOf(defs, Object.entries(st.arm.mods[b] || {}).filter(([i]) => !gen.includes(i)).map(([, h]) => h));
       });
-      return { targets: Object.assign({}, st.arm.goal), fixed: A.fixedStats(defs, fragHashes), free, mods: A.statMods(defs, st.cls), buckets };
+      const locks = buckets.map((b) => (st.arm.roll[b] && st.arm.roll[b].a ? { a: st.arm.roll[b].a, t: st.arm.roll[b].t || 0 } : null));
+      return { targets: Object.assign({}, st.arm.goal), fixed: A.fixedStats(defs, fragHashes), free, mods: A.statMods(defs, st.cls), buckets, locks };
     }
     function drawPlan() {
       if (!planBox) return;
@@ -524,8 +647,8 @@
         el('thead', null, el('tr', null, ['Pieza', 'Arquetipo', '3.er stat', 'Mod de stat', 'Ajuste'].map((t) => el('th', null, t)))),
         el('tbody', null, res.rows.map((r) => el('tr', null,
           el('td', { 'data-l': 'Pieza' }, (defs.bucket[r.bucket] || {}).n || A.slotEs(defs, r.bucket)),
-          el('td', { 'data-l': 'Arquetipo' }, el('strong', null, r.a.n), el('span', { class: 'muted small' }, ' (' + SN(r.a.p) + ' / ' + SN(r.a.s) + ')')),
-          el('td', { 'data-l': '3.er stat' }, input.targets[r.t] ? SN(r.t) : el('span', { class: 'muted', title: 'Este stat no tiene objetivo: sirve cualquier tercer stat (en los totales se cuenta ' + SN(r.t) + ')' }, 'cualquiera')),
+          el('td', { 'data-l': 'Arquetipo' }, el('strong', null, r.a.n), el('span', { class: 'muted small' }, ' (' + SN(r.a.p) + ' / ' + SN(r.a.s) + ')'), r.locked ? el('span', { class: 'tag ms-roll-tag', title: 'Lo elegiste en la pieza' }, 'tu roll') : null),
+          el('td', { 'data-l': '3.er stat' }, input.targets[r.t] || r.lockedT ? SN(r.t) : el('span', { class: 'muted', title: 'Este stat no tiene objetivo: sirve cualquier tercer stat (en los totales se cuenta ' + SN(r.t) + ')' }, 'cualquiera')),
           el('td', { 'data-l': 'Mod de stat' }, r.mod ? '+' + r.mod.val + ' ' + SN(r.mod.stat) : '—'),
           el('td', { 'data-l': 'Ajuste' }, r.tune ? '+5 ' + SN(r.tune.up) + ' / −5 ' + SN(r.tune.down) : '—')))));
       const bars = el('div', { class: 'tc-stats ms-plan-bars' }, A.STATS.map((h) => {

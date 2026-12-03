@@ -4,6 +4,24 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.13 — 03/12/2026
+- **Roll de cada pieza de armadura.** En cada pieza (también el exótico) se puede elegir el **arquetipo** y, si querés, el **tercer stat**. Las que dejás en "lo elige el plan" las sigue eligiendo el plan de stats, que ahora respeta las elegidas (aparecen con la marca "tu roll").
+- **Pieza objetivo y alternativas del mismo set.** Con el set (o el exótico) y el arquetipo elegidos, **🎯 Objetivo** marca esa pieza como la que estás farmeando. Debajo aparece **"⏳ Mientras conseguís…"** con los **2 mejores rolls de esa misma pieza**, que mantienen el bono de set.
+  - **Cómo se ordenan:** primero los que llegan a tus objetivos de stats (o los que quedan más cerca), después los que necesitan menos mods de stat y ajustes, y después los más parecidos al objetivo: mismo arquetipo, y luego los que comparten más stats altos.
+  - **Qué muestra de cada uno:** si llega a todos los objetivos, y con cuántos mods y ajustes, o cuánto falta de cada stat. Arriba muestra lo mismo para el objetivo, para comparar.
+  - **Sin objetivo de stats** avisa que cualquier pieza de ese set mantiene el bono, y sugiere poner un objetivo para comparar rolls.
+  - **Probar en la mesa** pone ese roll en la pieza. Un aviso muestra qué estás usando mientras tanto (y si es otro set, que no suma al bono), y **Volver al objetivo** restaura el set y el roll. Las alternativas se rehacen al cambiar el objetivo de stats, y los objetivos se guardan con la mesa.
+- Cómo se probó:
+  - **Plan de stats:** casco fijo, piezas con solo arquetipo, las 5 fijas.
+  - **En el navegador:**
+    - selects de arquetipo y tercer stat; 🎯 deshabilitado sin arquetipo;
+    - objetivo sin y con objetivo de stats;
+    - la marca "tu roll" en el plan;
+    - Probar en la mesa, cambiar a otro set (avisa que no suma al bono) y Volver al objetivo;
+    - objetivo con solo arquetipo, recargar, desmarcar;
+    - celular sin desborde.
+  - Las pruebas anteriores siguen pasando.
+
 ## 0.3.12 — 02/12/2026
 - **Sobrescribir una build guardada.** Al cargar o guardar una build, queda **abierta** en la mesa: la tarjeta Builds guardadas muestra su nombre, y en la lista aparece marcada.
   - Si le cambiás algo (un perk, la subclase, la armadura, el artefacto, el objetivo de stats o la actividad), avisa **"cambios sin guardar"** y ofrece **💾 Sobrescribir «nombre»** o **↶ Descartar cambios**, que la vuelve a como estaba guardada.

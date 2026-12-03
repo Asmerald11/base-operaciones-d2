@@ -160,7 +160,8 @@
   /* ---------- Plan de stats ----------
      Busca qué arquetipo y tercer stat conviene en cada una de las 5 piezas para llegar a los objetivos, y qué mods de
      stat y de ajuste completan lo que falta. Prueba todas las combinaciones de piezas (el orden no importa).
-     input: { targets: {stat: v}, fixed: {stat: v}, free: [energía libre por pieza ×5], mods: statMods(), buckets: [5] } */
+     input: { targets: {stat: v}, fixed: {stat: v}, free: [energía libre por pieza ×5], mods: statMods(), buckets: [5],
+              locks: [null | { a: arquetipo en inglés, t: tercer stat o 0 } ×5] } (piezas con el roll elegido a mano) */
   function plan(defs, input) {
     const targets = STATS.map((s) => Math.max(0, Math.min(MAX, Number((input.targets || {})[s]) || 0)));
     const fixed = STATS.map((s) => Number((input.fixed || {})[s]) || 0);
@@ -200,19 +201,33 @@
       const key = short * 1e7 + need * 1e4 - surplus;
       if (key < bestKey) { bestKey = key; best = pick.slice(); }
     };
-    const rec = (depth, from) => {
+    // piezas con el roll elegido: solo sus opciones (el arquetipo, y el tercer stat si se eligió)
+    const locks = (input.locks || []).slice(0, 5);
+    const allowed = [0, 1, 2, 3, 4].map((j) => {
+      const l = locks[j];
+      if (!l || !l.a) return null;
+      const ok = opts.map((o, i) => i).filter((i) => opts[i].a.en === l.a && (!l.t || opts[i].t === Number(l.t)));
+      return ok.length ? ok : null;
+    });
+    // las piezas libres son intercambiables entre sí: se prueban sin repetir el mismo conjunto en otro orden
+    const rec = (depth, fromFree) => {
       if (depth === 5) { leaf(); return; }
-      for (let i = from; i < N; i++) {
+      const list = allowed[depth];
+      const n = list ? list.length : N;
+      for (let q = list ? 0 : fromFree; q < n; q++) {
+        const i = list ? list[q] : q;
         const v = opts[i].v;
         for (let s = 0; s < 6; s++) sum[s] += v[s];
         pick[depth] = i;
-        rec(depth + 1, i);
+        rec(depth + 1, list ? fromFree : i);
         for (let s = 0; s < 6; s++) sum[s] -= v[s];
       }
     };
     if (anyTarget) rec(0, 0);
-    else best = [0, 0, 0, 0, 0];
-    return assign(defs, best.map((i) => opts[i]), targets, fixed, free, mods, input.buckets || App.d2cat.ARMOR_SLOTS);
+    else best = allowed.map((l) => (l ? l[0] : 0));
+    const res = assign(defs, best.map((i) => opts[i]), targets, fixed, free, mods, input.buckets || App.d2cat.ARMOR_SLOTS);
+    res.rows.forEach((r, j) => { r.locked = !!allowed[j]; r.lockedT = !!(allowed[j] && locks[j].t); });
+    return res;
   }
 
   // Con las 5 piezas elegidas: reparte los mods de stat (según la energía libre de cada pieza) y los ajustes
@@ -251,9 +266,17 @@
     return { rows, totals, short, ok: !Object.keys(short).length, fixed: Object.fromEntries(STATS.map((s, k) => [s, fixed[k]])) };
   }
 
+  /** Las 48 opciones de roll de una pieza: [{ a, t }] (a = arquetipo con su nombre en el juego) */
+  function rolls(defs) {
+    const out = [];
+    for (const a of archetypes(defs)) for (const t of STATS) if (t !== a.p && t !== a.s) out.push({ a, t });
+    return out;
+  }
+  const archByEn = (defs, en) => archetypes(defs).find((a) => a.en === en) || null;
+
   App.d2arm = {
     STATS, ENERGY, MAX, ARCH, SLOT_ES,
     statName, slotEs, isEmptyPlug, statOf,
-    archetypes, sets, setsFor, setByHash, repItem, modSockets, statMods, energyOf, activeSets, fixedStats, plan
+    archetypes, archByEn, rolls, sets, setsFor, setByHash, repItem, modSockets, statMods, energyOf, activeSets, fixedStats, plan
   };
 })();
