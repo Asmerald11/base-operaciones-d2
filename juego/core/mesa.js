@@ -612,7 +612,8 @@
             select(o.rol, [...ROLES.map((r) => [r[0], r[1]]), ['personal', 'Personalizado']], (v) => { o.rol = v; const r = ROLES.find((x) => x[0] === v); if (r) o.k = Object.assign({}, r[2]); save(); drawSide(); }, 'Rol')),
           el('div', { class: 'ms-knobs' }, knobs)),
         summary(cur),
-        buildsCard());
+        buildsCard(),
+        importCard());
     }
 
     /* ---- resumen de la build (datos que va a usar el diagnóstico) ---- */
@@ -835,6 +836,59 @@
           el('button', { class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Borrar ' + b.n, onclick: () => { builds = builds.filter((x) => x.id !== b.id); store.set('builds', builds); drawSide(); } }, '✕'))))
           : el('p', { class: 'muted small' }, 'Todavía no guardaste ninguna. Quedan en este navegador y viajan en "Exportar datos".'),
         missingNote());
+    }
+
+    /* ---- importar una build: link de DIM (exacto) o texto copiado de Mobalytics u otra página (por nombres) ---- */
+    let impText = '', impRes = null, impBusy = false, impErr = null, impPrev = null;
+    function importCard() {
+      const ta = el('textarea', { class: 'ms-imp-ta', rows: 3, 'aria-label': 'Build a importar', placeholder: 'Pegá un link de DIM (dim.gg/…) o el texto de una build (en Mobalytics: seleccioná toda la página y copiá)', oninput: (ev) => { impText = ev.target.value; } });
+      ta.value = impText;
+      const analyze = async () => {
+        impText = ta.value; impErr = null; impRes = null;
+        const d = App.d2imp.detect(impText);
+        try {
+          if (d.kind === 'empty') impErr = 'Pegá primero un link o el texto de la build.';
+          else if (d.kind === 'moba-url') impErr = 'La herramienta no puede leer páginas de Mobalytics directamente. Abrí la build y copiá su link de DIM (si lo trae), o seleccioná toda la página (Ctrl+A), copiala y pegala acá.';
+          else if (d.kind === 'other-url') impErr = 'Ese link no es de DIM. Pegá un link de DIM o el texto de la build.';
+          else if (d.kind === 'bad') impErr = d.why;
+          else if (d.kind === 'dimgg') { impBusy = true; drawSide(); impRes = App.d2imp.fromDim(defs, await App.d2imp.fetchShare(d.id)); }
+          else if (d.kind === 'dimurl') impRes = App.d2imp.fromDim(defs, d.loadout);
+          else impRes = App.d2imp.fromText(defs, d.text);
+        } catch (e) { impErr = e.message || String(e); }
+        impBusy = false;
+        drawSide();
+      };
+      const load = () => {
+        impPrev = JSON.parse(JSON.stringify(st));
+        const keepObj = st.obj;
+        Object.keys(st).forEach((k) => delete st[k]);
+        Object.assign(st, JSON.parse(JSON.stringify(impRes.st)), { obj: keepObj });
+        const n = impRes.name;
+        impRes = null; impText = '';
+        expanded.clear(); pickerOpen.clear();
+        save(); draw();
+        app.toast('Build importada' + (n ? ': ' + n : '') + '. El diagnóstico ya la está analizando.', 'ok');
+      };
+      const undo = () => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, impPrev); impPrev = null; save(); draw(); app.toast('Volviste a la mesa anterior.', 'ok'); };
+      const r = impRes;
+      return el('div', { class: 'card ms-sec ms-imp' },
+        el('h3', null, '📥 Importar build'),
+        el('p', { class: 'muted small' }, 'Con un link de DIM llega exacta (muchas builds de Mobalytics y de guías traen uno). Del texto copiado de una página se reconocen los nombres, en inglés o en español.'),
+        ta,
+        el('div', { class: 'row' },
+          el('button', { class: 'btn btn-sm btn-primary', disabled: impBusy, onclick: analyze }, impBusy ? 'Leyendo…' : 'Analizar'),
+          impPrev ? el('button', { class: 'btn btn-sm btn-ghost', onclick: undo }, '↶ Deshacer la importación') : null),
+        impErr ? el('p', { class: 'small tc-error', role: 'alert' }, impErr) : null,
+        r ? el('div', { class: 'ms-imp-res' },
+          el('p', { class: 'small' }, el('strong', null, (r.name ? '«' + r.name + '»' : 'Build') + ' · desde ' + r.source)),
+          r.found.length ? el('ul', { class: 'ms-imp-list small' }, r.found.map((t) => el('li', null, '✔ ' + t))) : null,
+          r.missing.length ? el('ul', { class: 'ms-imp-list small warn' }, r.missing.map((t) => el('li', null, '⚠ ' + t))) : null,
+          (r.unknown || []).length ? el('p', { class: 'muted small' }, 'No reconocí: ' + r.unknown.join(', ') + '.') : null,
+          r.notes.map((t) => el('p', { class: 'muted small' }, t)),
+          r.found.length ? el('div', { class: 'row' },
+            el('button', { class: 'btn btn-sm btn-primary', onclick: load }, 'Cargar en la mesa'),
+            el('button', { class: 'btn btn-sm btn-ghost', onclick: () => { impRes = null; drawSide(); } }, 'Cancelar'),
+            el('span', { class: 'muted small' }, 'Reemplaza la mesa actual (el objetivo de actividad y rol se mantiene).')) : null) : null);
     }
 
     // si una build guardada usa ítems que ya no están (desarmados o borrados), se avisa

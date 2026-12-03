@@ -4,6 +4,35 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.11 — 02/12/2026
+- **Importar builds a la mesa de pruebas** (tarjeta "📥 Importar build", al lado de Builds guardadas):
+  - **Link de DIM** (`dim.gg/…`, que traen muchas builds de Mobalytics y de guías, o el link largo `app.destinyitemmanager.com/loadouts?loadout=…`). La build llega exacta, con los mismos ítems que eligió el autor:
+    - subclase con súper, aspectos y fragmentos;
+    - armas, con perks si el link los trae;
+    - exótico y piezas de set (o cantidad de piezas por set);
+    - mods, cada uno en su pieza;
+    - artefacto, con cada perk en una ranura de su tier;
+    - stats buscados, que pasan al objetivo de stats;
+    - las notas del autor.
+    
+    El link corto se lee de la API pública de DIM (`/loadout_share`), que no pide clave ni cuenta.
+  - **Texto copiado de una página** (en Mobalytics: seleccionar toda la build y copiar). Reconoce los nombres en inglés o en español contra la biblioteca: subclase (por sus aspectos y fragmentos, más la clase y el elemento si aparecen), armas (aunque vengan con "Legendary Pulse Rifle" al lado), exótico, mods, perks del artefacto y bonos de set.
+  - **Antes de cargar** muestra qué reconoció, qué falta y qué no reconoció. **Cargar en la mesa** reemplaza la build pero mantiene la actividad y el rol elegidos, y **Deshacer la importación** vuelve a la mesa anterior. Después el diagnóstico, las sugerencias, el plan de stats y Optimizar trabajan sobre la build importada.
+  - **Un link de la página de Mobalytics** no se puede leer directamente: la herramienta explica que hay que pegar su link de DIM o el texto.
+- Cómo se probó:
+  - **Prueba del motor (25 casos):**
+    - detección de links (dim.gg dentro de un texto, Mobalytics, otro link, link de DIM roto);
+    - build de DIM completa: fragmento, perk elegido, perk de modsByBucket, exótico, piezas de set, mods por pieza y de stat, artefacto por tier, stats con minStat y minTier, notas;
+    - 4 piezas pedidas de un set;
+    - texto en inglés estilo Mobalytics (clase por "Hunter", lo no reconocido sin los títulos de sección), texto en español y texto sin nada.
+  - **En el navegador:**
+    - vacío, link de Mobalytics, link de DIM inexistente y DIM caído;
+    - dim.gg leído de la API de DIM sin clave;
+    - cargar, ver el diagnóstico y el plan de stats, y deshacer;
+    - texto pegado;
+    - celular sin desborde.
+  - Las pruebas anteriores siguen pasando.
+
 ## 0.3.10 — 02/12/2026
 - **Theorycrafting en el celular, revisado de punta a punta.** Se revisaron a 360, 390 y 768 px de ancho las cuatro secciones de la biblioteca (con el detalle abierto) y la mesa completa: armadura, objetivo de stats, artefacto, arma objetivo con sus alternativas y una lista de mods abierta. En ninguna hay desborde horizontal.
 - **Plan de stats en el celular:** la tabla de 5 columnas se cortaba y la de Ajuste quedaba escondida. Ahora cada pieza es una tarjeta con sus datos uno debajo del otro (arquetipo, tercer stat, mod de stat y ajuste).

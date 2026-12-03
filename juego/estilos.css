@@ -235,3 +235,9 @@
   .tc-socket { gap: 8px; }
   .btn-sm { min-height: 36px; }
 }
+
+/* ---------- Importar build (mesa) ---------- */
+.ms-imp-ta { width: 100%; resize: vertical; min-height: 4.5em; margin: 4px 0 8px; font: inherit; font-size: .85rem; }
+.ms-imp-res { margin-top: 8px; display: grid; gap: 6px; }
+.ms-imp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ms-imp-list.warn { color: var(--warn, #e0a030); }
