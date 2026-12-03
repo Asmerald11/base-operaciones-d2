@@ -4,6 +4,15 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.3.12 — 02/12/2026
+- **Sobrescribir una build guardada.** Al cargar o guardar una build, queda **abierta** en la mesa: la tarjeta Builds guardadas muestra su nombre, y en la lista aparece marcada.
+  - Si le cambiás algo (un perk, la subclase, la armadura, el artefacto, el objetivo de stats o la actividad), avisa **"cambios sin guardar"** y ofrece **💾 Sobrescribir «nombre»** o **↶ Descartar cambios**, que la vuelve a como estaba guardada.
+  - El botón de guardar pasa a decir **Guardar como nueva** cuando hay una build abierta. Si el nombre ya existe, la sobrescribe y lo avisa.
+  - **Cargar otra build con cambios sin guardar** ya no los pierde sin preguntar: ofrece Sobrescribir y cargar, Cargar sin guardar o Cancelar.
+  - La build abierta se recuerda al recargar la página. Importar una build o borrar la abierta la cierra.
+- Corrección: las builds guardadas con versiones anteriores a la armadura y el artefacto (0.3.5 a 0.3.8) podían romper la mesa al cargarlas, porque les faltaban esos datos. Ahora se completan al cargar, y eso no cuenta como un cambio.
+- Cómo se probó: en el navegador, guardar y ver la build abierta, cambiar un perk, sobrescribir (sigue habiendo una sola build), cambiar el objetivo de stats y descartar, guardar como nueva, cargar otra con cambios (cancelar, y después sobrescribir y cargar), recargar la página, cargar una build vieja sin armadura ni artefacto, guardar con un nombre que ya existe, borrar la abierta y celular sin desborde. Las pruebas anteriores siguen pasando.
+
 ## 0.3.11 — 02/12/2026
 - **Importar builds a la mesa de pruebas** (tarjeta "📥 Importar build", al lado de Builds guardadas):
   - **Link de DIM** (`dim.gg/…`, que traen muchas builds de Mobalytics y de guías, o el link largo `app.destinyitemmanager.com/loadouts?loadout=…`). La build llega exacta, con los mismos ítems que eligió el autor:

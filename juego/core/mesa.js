@@ -24,6 +24,31 @@
   const SUB_ELEM = { 2: 'Arco', 3: 'Solar', 4: 'Vacío', 6: 'Estasis', 7: 'Cuerda' };
   const blankObj = () => ({ ctx: '', varH: '', rol: 'jefe', k: Object.assign({}, ROLES[0][2]) });
   const blankArm = () => ({ set: {}, mods: {}, goal: {} });
+  // completa lo que falta en una mesa guardada por una versión anterior (sin armadura, artefacto u objetivos)
+  function normalize(st) {
+    const out = Object.assign(blank(), st || {});
+    if (!out.obj) out.obj = blankObj();
+    out.arm = Object.assign(blankArm(), out.arm || {});
+    if (!Array.isArray(out.w)) out.w = [null, null, null];
+    if (!Array.isArray(out.tgt)) out.tgt = [null, null, null];
+    if (out.art === undefined) out.art = null;
+    return out;
+  }
+  // forma comparable de una mesa: claves ordenadas y sin objetos vacíos (la pantalla agrega algunos al dibujar)
+  function canon(v) {
+    if (Array.isArray(v)) return v.map(canon);
+    if (v && typeof v === 'object') {
+      const o = {};
+      for (const k of Object.keys(v).sort()) {
+        const c = canon(v[k]);
+        if (c === undefined || (c && typeof c === 'object' && !Array.isArray(c) && !Object.keys(c).length)) continue;
+        o[k] = c;
+      }
+      return o;
+    }
+    return v;
+  }
+  const sameMesa = (a, b) => JSON.stringify(canon(normalize(a))) === JSON.stringify(canon(normalize(b)));
   const blank = () => ({ v: 2, cls: 0, sub: null, exo: null, w: [null, null, null], tgt: [null, null, null], arm: blankArm(), art: null, obj: blankObj() });
 
   /* ---------- Actividades: contexto, campeones y modificadores ---------- */
@@ -157,12 +182,13 @@
     const actGroups = groups(defs);
 
     const saved = store.get('mesa', null);
-    const st = saved && saved.v === 2 ? Object.assign(blank(), saved) : blank();
-    if (!st.obj) st.obj = blankObj();
-    st.arm = Object.assign(blankArm(), st.arm || {});
-    if (!Array.isArray(st.tgt)) st.tgt = [null, null, null];
+    const st = normalize(saved && saved.v === 2 ? Object.assign(blank(), saved) : blank());
     const A = App.d2arm;
     let builds = store.get('builds', []);
+    // build guardada que está abierta en la mesa (para avisar cambios y ofrecer sobrescribirla)
+    let openId = store.get('buildOpen', null);
+    if (openId && !builds.some((b) => b.id === openId)) openId = null;
+    let pendingLoad = null;             // build que se quiere cargar con cambios sin guardar en la abierta
     const expanded = new Set();        // ranuras con la lista de opciones abierta
     const pickerOpen = new Set();      // ranuras de arma con el buscador abierto
     let lastOpt = null;                // última optimización: { before, steps } para poder deshacerla
@@ -819,21 +845,53 @@
 
     /* ---- builds guardadas ---- */
     function buildsCard() {
-      const name = el('input', { type: 'text', placeholder: 'Nombre (ej: Dualidad – daño al jefe)', 'aria-label': 'Nombre de la build', maxlength: 60 });
+      const open = openId && builds.find((b) => b.id === openId);
+      const dirty = open && !sameMesa(st, open.st);
+      const setOpen = (id) => { openId = id; store.set('buildOpen', id); };
+      const loadBuild = (b) => {
+        Object.keys(st).forEach((k) => delete st[k]);
+        Object.assign(st, normalize(JSON.parse(JSON.stringify(b.st))));
+        setOpen(b.id); pendingLoad = null;
+        expanded.clear(); pickerOpen.clear();
+        save(); draw(); app.toast('Build cargada: ' + b.n, 'ok');
+      };
+      const overwrite = () => {
+        if (!open) return;
+        open.st = JSON.parse(JSON.stringify(st)); open.at = Date.now();
+        store.set('builds', builds); app.toast('Build sobrescrita: ' + open.n, 'ok');
+      };
+      const name = el('input', { type: 'text', placeholder: open ? 'Nombre para guardarla como nueva' : 'Nombre (ej: Dualidad – daño al jefe)', 'aria-label': 'Nombre de la build', maxlength: 60 });
       const doSave = () => {
         const n = name.value.trim() || 'Build ' + (builds.length + 1);
-        builds = builds.filter((b) => b.n !== n);
-        builds.unshift({ id: app.uid(), n, at: Date.now(), st: JSON.parse(JSON.stringify(st)) });
-        store.set('builds', builds); app.toast('Build guardada: ' + n, 'ok'); drawSide();
+        const same = builds.find((b) => b.n === n);
+        if (same) { same.st = JSON.parse(JSON.stringify(st)); same.at = Date.now(); builds = [same, ...builds.filter((b) => b !== same)]; setOpen(same.id); }
+        else { const nb = { id: app.uid(), n, at: Date.now(), st: JSON.parse(JSON.stringify(st)) }; builds.unshift(nb); setOpen(nb.id); }
+        store.set('builds', builds); app.toast((same ? 'Build sobrescrita: ' : 'Build guardada: ') + n, 'ok'); drawSide();
       };
       name.addEventListener('keydown', (e) => { if (e.key === 'Enter') doSave(); });
+      const status = open ? el('div', { class: 'ms-open' + (dirty ? ' dirty' : '') },
+        el('div', { class: 'small' }, 'Abierta: ', el('strong', null, open.n), dirty ? el('span', { class: 'ms-open-tag' }, ' · cambios sin guardar') : el('span', { class: 'muted' }, ' · sin cambios')),
+        dirty ? el('div', { class: 'row' },
+          el('button', { class: 'btn btn-sm btn-primary', onclick: () => { overwrite(); drawSide(); } }, '💾 Sobrescribir «' + open.n + '»'),
+          el('button', { class: 'btn btn-sm btn-ghost', title: 'Vuelve a como estaba guardada', onclick: () => loadBuild(open) }, '↶ Descartar cambios')) : null) : null;
+      const pend = pendingLoad && builds.find((b) => b.id === pendingLoad);
+      const confirm = pend && open ? el('div', { class: 'ms-open dirty', role: 'alert' },
+        el('p', { class: 'small' }, '«' + open.n + '» tiene cambios sin guardar. ¿Qué hacés antes de cargar «' + pend.n + '»?'),
+        el('div', { class: 'row' },
+          el('button', { class: 'btn btn-sm btn-primary', onclick: () => { overwrite(); loadBuild(pend); } }, 'Sobrescribir y cargar'),
+          el('button', { class: 'btn btn-sm', onclick: () => loadBuild(pend) }, 'Cargar sin guardar'),
+          el('button', { class: 'btn btn-sm btn-ghost', onclick: () => { pendingLoad = null; drawSide(); } }, 'Cancelar'))) : null;
       return el('div', { class: 'card ms-sec' },
         el('h3', null, 'Builds guardadas'),
-        el('div', { class: 'row ms-save' }, name, el('button', { class: 'btn btn-sm', onclick: doSave }, 'Guardar')),
-        builds.length ? el('ul', { class: 'ms-builds' }, builds.map((b) => el('li', null,
-          el('span', { class: 'ms-build-n' }, b.n),
-          el('button', { class: 'btn btn-ghost btn-sm', onclick: () => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, JSON.parse(JSON.stringify(b.st))); save(); draw(); app.toast('Build cargada: ' + b.n, 'ok'); } }, 'Cargar'),
-          el('button', { class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Borrar ' + b.n, onclick: () => { builds = builds.filter((x) => x.id !== b.id); store.set('builds', builds); drawSide(); } }, '✕'))))
+        status, confirm,
+        el('div', { class: 'row ms-save' }, name, el('button', { class: 'btn btn-sm', onclick: doSave }, open ? 'Guardar como nueva' : 'Guardar')),
+        builds.length ? el('ul', { class: 'ms-builds' }, builds.map((b) => el('li', { class: b.id === openId ? 'on' : null },
+          el('span', { class: 'ms-build-n' }, b.n, b.id === openId ? el('span', { class: 'tag ms-open-mark' }, 'abierta') : null),
+          el('button', { class: 'btn btn-ghost btn-sm', disabled: b.id === openId, onclick: () => {
+            if (dirty) { pendingLoad = b.id; drawSide(); return; }
+            loadBuild(b);
+          } }, b.id === openId ? 'Abierta' : 'Cargar'),
+          el('button', { class: 'btn btn-ghost btn-sm btn-danger', 'aria-label': 'Borrar ' + b.n, onclick: () => { builds = builds.filter((x) => x.id !== b.id); store.set('builds', builds); if (b.id === openId) setOpen(null); drawSide(); } }, '✕'))))
           : el('p', { class: 'muted small' }, 'Todavía no guardaste ninguna. Quedan en este navegador y viajan en "Exportar datos".'),
         missingNote());
     }
@@ -862,14 +920,15 @@
         impPrev = JSON.parse(JSON.stringify(st));
         const keepObj = st.obj;
         Object.keys(st).forEach((k) => delete st[k]);
-        Object.assign(st, JSON.parse(JSON.stringify(impRes.st)), { obj: keepObj });
+        Object.assign(st, normalize(Object.assign(JSON.parse(JSON.stringify(impRes.st)), { obj: keepObj })));
+        openId = null; store.set('buildOpen', null);
         const n = impRes.name;
         impRes = null; impText = '';
         expanded.clear(); pickerOpen.clear();
         save(); draw();
         app.toast('Build importada' + (n ? ': ' + n : '') + '. El diagnóstico ya la está analizando.', 'ok');
       };
-      const undo = () => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, impPrev); impPrev = null; save(); draw(); app.toast('Volviste a la mesa anterior.', 'ok'); };
+      const undo = () => { Object.keys(st).forEach((k) => delete st[k]); Object.assign(st, normalize(impPrev)); impPrev = null; save(); draw(); app.toast('Volviste a la mesa anterior.', 'ok'); };
       const r = impRes;
       return el('div', { class: 'card ms-sec ms-imp' },
         el('h3', null, '📥 Importar build'),

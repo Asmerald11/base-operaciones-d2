@@ -241,3 +241,10 @@
 .ms-imp-res { margin-top: 8px; display: grid; gap: 6px; }
 .ms-imp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 .ms-imp-list.warn { color: var(--warn, #e0a030); }
+
+/* ---------- Build abierta y sobrescribir ---------- */
+.ms-open { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0 10px; display: grid; gap: 6px; }
+.ms-open.dirty { border-color: var(--accent); background: var(--accent-soft); }
+.ms-open-tag { color: var(--accent); font-weight: 600; }
+.ms-builds li.on .ms-build-n { font-weight: 600; }
+.ms-open-mark { margin-left: 6px; font-size: .7rem; }
