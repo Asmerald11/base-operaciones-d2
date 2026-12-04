@@ -280,7 +280,8 @@ App.register({
           src ? el('span', { class: 'muted small' }, 'Fuente: ' + src) : null,
           el('button', { class: 'btn btn-sm btn-primary', onclick: () => {
             if (App.d2mesa.useSet(store, defs, e.d.n, pref)) { st.tab = 'mesa'; saveSt(); drawBody(); app.toast(e.d.n + ' en la mesa de pruebas (' + CAT.CLASS_ES[pref] + ').', 'ok'); }
-          } }, '🧪 Usar en la mesa (4 piezas)')));
+          } }, '🧪 Usar en la mesa (4 piezas)'),
+          farmBtn({ k: 'set', n: e.d.n })));
     }
 
     function artRow(e, hit) {
@@ -364,7 +365,13 @@ App.register({
           src ? el('span', { class: 'muted small' }, 'Fuente: ' + src) : null,
           el('button', { class: 'btn btn-sm btn-primary', onclick: () => {
             if (App.d2mesa.use(store, defs, e.h)) { st.tab = 'mesa'; saveSt(); drawBody(); app.toast(d.n + ' en la mesa de pruebas.', 'ok'); }
-          } }, '🧪 Usar en la mesa')));
+          } }, '🧪 Usar en la mesa'),
+          farmBtn({ k: d.t === 3 ? 'w' : 'exo', h: e.h })));
+    }
+    // abre el módulo Farmeo con este ítem elegido
+    function farmBtn(ref) {
+      if (!App.d2farm) return null;
+      return el('button', { class: 'btn btn-sm', onclick: () => { App.store('farmeo').set('sel', ref); location.hash = '#/farmeo'; } }, '🗺️ Cómo conseguirlo');
     }
 
     /* ---------- Carga ---------- */

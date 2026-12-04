@@ -21,6 +21,12 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
   - **Pieza de armadura objetivo**: en cada pieza se elige arquetipo y tercer stat (el plan de stats respeta lo elegido). Con 🎯 se marca la pieza que estás farmeando y se ven los 2 mejores rolls de esa misma pieza del set (mantienen el bono) según tus objetivos de stats.
   - **Mejoras posibles**: prueba combinaciones de perks, aspectos, fragmentos, exóticos, sets, mods de armadura, perks del artefacto, otros artefactos y armas de todo el juego, y propone las que mejoran el diagnóstico (qué resuelve, qué suma, qué pierde), con botón Aplicar. Botón **Optimizar** con Deshacer.
   - **Números de la comunidad**: porcentajes de daño de cada perk leídos en vivo del Destiny Data Compendium (hoja "Weapon Perks"), total multiplicado por arma y puntaje ponderado por daño. Lector en `juego/core/compendio.js`.
+- **Farmeo**: elegís un ítem objetivo (arma, exótico o set de armadura; también aparecen los 🎯 objetivos de la mesa) y te dice:
+  - de dónde sale (fuente del juego, raid o mazmorra con sus campeones, y si está destacada esta semana según los hitos públicos de Bungie);
+  - la mejor forma de farmearlo según el tipo de fuente (sintonía, tiers por dificultad, vendedores que enfocan, cofres y Gestas de raid);
+  - si es de un destino, sus eventos públicos con cómo hacerlos heroicos y las Distorsiones.
+  
+  Tiene una lista de farmeo con "conseguido". Las guías son texto propio, resumido de las notas de la 9.7.0 de Bungie y de la guía de eventos públicos de Shattered Vault (con links), en `juego/core/farmeo-guia.js`. Desde la biblioteca de Theorycrafting, **🗺️ Cómo conseguirlo** abre el ítem acá.
 - **Rutina**: relojes de los reinicios (diario y semanal a las 17:00 UTC), Xûr y Pruebas de Osiris
   (viernes a martes), y una checklist que se desmarca sola en cada reinicio.
 - Enlaces: DIM y light.gg.
@@ -32,7 +38,7 @@ cada parte es un módulo independiente y todo lo que guardás queda en tu navega
 | `core/` | Núcleo: menú, guardado, cargador de datos, avisos de fuentes | No: se trae del repo de TD2 |
 | `modules/` | Módulos genéricos (Inicio, Notas, Rutina) | No: se trae del repo de TD2 |
 | `scripts/` | Motor del robot de datos | No: se trae del repo de TD2 |
-| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (biblioteca de Bungie, catálogo, armadura, artefacto, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting), `robot.mjs`, `estilos.css` | Sí |
+| `juego/` | Todo lo de Destiny 2: `juego.js` (relojes, tareas, enlaces, aplicación de Bungie), `core/` (biblioteca de Bungie, catálogo, armadura, artefacto, guardado en IndexedDB, lector del manifest, mesa de pruebas, base de conocimiento, evaluador, piezas visuales), `modules/` (Theorycrafting y Farmeo), `core/farmeo-guia.js` (guías de farmeo), `robot.mjs`, `estilos.css` | Sí |
 | `config.js` | Nombre y prefijo de guardado (`bdo-d2`) | Rara vez |
 
 El prefijo propio (`bdo-d2`) hace que los datos de esta herramienta no se mezclen con los de TD2,

@@ -4,6 +4,39 @@ Cada cambio a la herramienta se anota acá: qué cambió, por qué y cómo se pr
 
 **Numeración:** `0.M.x`. El número del medio (`M`) sube cuando se agrega o se quita un módulo; el último (`x`) sube con cada cambio dentro de un módulo existente.
 
+## 0.4.0 — 04/12/2026
+- **Módulo nuevo: 🗺️ Farmeo.** Elegís un ítem objetivo y te dice dónde sale y cómo conseguirlo.
+  - **Qué se puede elegir:** se busca cualquier arma, exótico de armadura o set de armadura de la biblioteca. Además:
+    - aparecen solos los **🎯 objetivos de la mesa** de Theorycrafting (armas y piezas);
+    - hay una **lista de farmeo** propia, con "conseguido";
+    - en la Biblioteca de Theorycrafting, **🗺️ Cómo conseguirlo** abre el ítem en Farmeo.
+  - **Dónde sale:** la fuente que trae la base del juego, de qué tipo es (raid, mazmorra, destino, Ops, Crisol, Gambito, Pruebas, Bandera de Hierro, misión exótica, Xûr, Armero, temporada o evento anterior) y el destino. Si es de una raid o mazmorra, muestra:
+    - la actividad con su imagen;
+    - los campeones posibles;
+    - si está **destacada esta semana**, según los hitos públicos de Bungie.
+  - **Cómo farmearlo:** pasos según el tipo de fuente:
+    - sintonizar el arma (solo para actividades);
+    - qué tier da cada dificultad;
+    - qué da una raid o mazmorra destacada o no destacada, los cofres y el límite semanal;
+    - el vendedor de raid y las Adeptas por Botines de conquista;
+    - las Gestas;
+    - qué vendedor enfoca cada botín y con qué moneda;
+    - qué pasó con las temporadas y los eventos.
+  - **Eventos públicos del destino:** cada uno con qué hay que hacer, **cómo hacerlo heroico** paso a paso, un consejo y en qué otros destinos aparece. Incluye qué tier dan normal y heroico, y las Distorsiones (un tier más, un destino distinto cada hora).
+  - **Fuentes:** las guías son texto propio, resumido de las notas de la actualización 9.7.0 de Bungie y de la guía de eventos públicos de Shattered Vault, con links al pie de cada sección. Lo que esas fuentes no confirman del todo se marca con ⚠.
+- Cómo se probó:
+  - **En el navegador, contra el Bungie de prueba:**
+    - primera vez sin biblioteca;
+    - búsqueda;
+    - una fuente de cada tipo: raid destacada, mazmorra no destacada, destino con sus 6 eventos públicos, temporada, Xûr (sin el paso de sintonía) y una fuente desconocida;
+    - un evento desplegado;
+    - lista con "conseguido" que se mantiene al recargar;
+    - objetivos de armas y armadura desde la mesa;
+    - el botón desde la Biblioteca;
+    - hitos de Bungie caídos;
+    - celular sin desborde.
+  - Las pruebas anteriores siguen pasando.
+
 ## 0.3.13 — 03/12/2026
 - **Roll de cada pieza de armadura.** En cada pieza (también el exótico) se puede elegir el **arquetipo** y, si querés, el **tercer stat**. Las que dejás en "lo elige el plan" las sigue eligiendo el plan de stats, que ahora respeta las elegidas (aparecen con la marca "tu roll").
 - **Pieza objetivo y alternativas del mismo set.** Con el set (o el exótico) y el arquetipo elegidos, **🎯 Objetivo** marca esa pieza como la que estás farmeando. Debajo aparece **"⏳ Mientras conseguís…"** con los **2 mejores rolls de esa misma pieza**, que mantienen el bono de set.
